@@ -159,10 +159,10 @@ class RestSoftwareController extends RestController {
                     String filename = ((AbstractMultipartHttpServletRequest) request).getParameter('filename')
                     if(!filename) filename = f.originalFilename
 
-                    String sourcePath = software.id+"/"+filename
-                    File source = new File((grailsApplication.config.cytomine.software.path.softwareSources as String)+"/"+sourcePath)
-                    if(!source.parentFile.exists()) source.parentFile.mkdir()
-                    f.transferTo(source)
+                String sourcePath = software.id+"/"+filename
+                File source = new File((grailsApplication.config.cytomine.software.path.softwareSources as String)+"/"+sourcePath)
+                if(!source.parentFile.exists()) source.parentFile.mkdir()
+                f.transferTo(source)
 
                     log.info "Upload $filename for domain software $software.name at ${source.path}"
                     log.info "File size = ${f.size}"
@@ -212,7 +212,9 @@ class RestSoftwareController extends RestController {
             if(u.isAbsolute()) {
                 redirect (url : u)
             } else {
-                String softwaresPath = grailsApplication.config.cytomine.software.path.softwareSources+"/"+software.id +"/" + software.version+ ".zip"
+                String globalFilePath = grailsApplication.config.cytomine.software.path.softwareSources
+                String softwaresPath = globalFilePath+"/"+software.sourcePath
+
                 File f = new File(softwaresPath)
 
                 if(!f.exists()) {
