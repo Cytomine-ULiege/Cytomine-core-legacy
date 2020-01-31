@@ -71,6 +71,47 @@ grails.mime.types = [
         form: 'application/x-www-form-urlencoded',
         multipartForm: 'multipart/form-data'
 ]
+cytomine.maxRequestSize = 10485760
+storage_path="/data/images" //default path for image locations
+//fast_data_path="/data/images" //default path for HDF5 files location (for ex: a SSD)
+cytomine.software.path.softwareImages = "/data/softwares/images"
+cytomine.software.path.softwareSources = "/data/softwares/code"
+
+// The default codec used to encode data with ${}
+grails.views.default.codec = "none" // none, html, base64
+grails.views.gsp.encoding = "UTF-8"
+grails.converters.encoding = "UTF-8"
+grails.converters.json.default.deep = false
+
+/**
+ * Doc config
+ */
+grails.doc.title="Cytomine"
+grails.doc.subtitle="Documentation"
+grails.doc.authors="Hoyoux Renaud, Marée Raphaël, Rollus Loïc, Stévens Benjamin"
+grails.doc.license="Apache2"
+grails.doc.copyright="University of liège"
+grails.doc.footer="www.cytomine.org"
+
+// enable Sitemesh preprocessing of GSP pages
+grails.views.gsp.sitemesh.preprocess = true
+// scaffolding templates configuration
+grails.scaffolding.templates.domainSuffix = 'Instance'
+
+// Set to false to use the new Grails 1.2 JSONBuilder in the render method
+grails.json.legacy.builder = false
+// enabled native2ascii conversion of i18n properties files
+grails.enable.native2ascii = true
+// whether to install the java.util.logging bridge for sl4j. Disable for AppEngine!
+grails.logging.jul.usebridge = true
+// packages to include in Spring bean scanning
+grails.spring.bean.packages = []
+
+cytomine.jobdata.filesystem = false
+cytomine.jobdata.filesystemPath = "algo/data/"
+
+// RabbitMQ server
+grails.messageBrokerServerURL = "localhost:5672"
 
 environments {
     cluster {
