@@ -24,13 +24,6 @@ import be.cytomine.test.http.ImageInstanceAPI
 import be.cytomine.test.http.ProjectAPI
 import grails.converters.JSON
 
-/**
- * Created by IntelliJ IDEA.
- * User: lrollus
- * Date: 2/03/11
- * Time: 11:08
- * To change this template use File | Settings | File Templates.
- */
 class ImageInstanceSecurityTests extends SecurityTestsAbstract{
 
 
@@ -172,4 +165,62 @@ class ImageInstanceSecurityTests extends SecurityTestsAbstract{
       assert (403 == ImageInstanceAPI.delete(image,SecurityTestsAbstract.USERNAME2,SecurityTestsAbstract.PASSWORD2).code)
   }
 
+
+    void testImageInstanceDownloadSecurityForProjectUser() {
+        //Get user1
+        User user1 = getUser1()
+        User user2 = getUser2()
+        User user3 = getUser3()
+
+        //Get admin user
+        User admin = getUserAdmin()
+
+        //Create new project (user1)
+        def result = ProjectAPI.create(BasicInstanceBuilder.getProjectNotExist().encodeAsJSON(),SecurityTestsAbstract.USERNAME1,SecurityTestsAbstract.PASSWORD1)
+        assert 200 == result.code
+        Project project = result.data
+        def resAddUser = ProjectAPI.addUserProject(project.id,user2.id,SecurityTestsAbstract.USERNAME1,SecurityTestsAbstract.PASSWORD1)
+        Infos.printRight(project)
+        assert 200 == resAddUser.code
+        resAddUser = ProjectAPI.addUserProject(project.id,user3.id,SecurityTestsAbstract.USERNAME1,SecurityTestsAbstract.PASSWORD1)
+        Infos.printRight(project)
+        assert 200 == resAddUser.code
+
+        //Add image instance to project
+        ImageInstance image = BasicInstanceBuilder.getImageInstanceNotExist()
+        image.project = project
+
+        //check if user 2 can access/update/delete
+        result = ImageInstanceAPI.create(image.encodeAsJSON(),SecurityTestsAbstract.USERNAME2,SecurityTestsAbstract.PASSWORD2)
+        assert 200 == result.code
+        image = result.data
+
+        BasicInstanceBuilder.buildStorageImageServerLinkForImage(image.baseImage)
+
+        result = ImageInstanceAPI.download(image.id, SecurityTestsAbstract.USERNAME2,SecurityTestsAbstract.PASSWORD2)
+        assert result.code == 403
+
+        result = ImageInstanceAPI.download(image.id, SecurityTestsAbstract.USERNAME3,SecurityTestsAbstract.PASSWORD3)
+        assert result.code == 403
+
+        Project.withTransaction {
+            project.areImagesDownloadable = true
+            project = BasicInstanceBuilder.saveDomain(project)
+        }
+
+        println "project.areImagesDownloadable ${project.areImagesDownloadable}"
+        try {
+            result = ImageInstanceAPI.download(image.id, SecurityTestsAbstract.USERNAME2, SecurityTestsAbstract.PASSWORD2)
+            assert result.code == 200 || result.code == 500
+        } catch(UnknownHostException ignored) {
+            // redirect is done but on a fake host (bidon.server.com), we ignore the exception
+        }
+
+        try {
+            result = ImageInstanceAPI.download(image.id, SecurityTestsAbstract.USERNAME3,SecurityTestsAbstract.PASSWORD3)
+            assert result.code == 200 || result.code == 500
+        } catch(UnknownHostException ignored) {
+            // redirect is done but on a fake host (bidon.server.com), we ignore the exception
+        }
+    }
 }

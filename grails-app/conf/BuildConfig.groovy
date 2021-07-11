@@ -71,7 +71,7 @@ grails.project.dependency.resolution = {
         mavenRepo "http://www.hibernatespatial.org/repository"
         //mavenRepo "http://repository.ow2.org/nexus/content/repositories/public"
         //mavenRepo "http://repository.ow2.org/nexus/content/repositories/ow2-legacy"
-        mavenRepo "http://repo.grails.org/grails/core"
+        mavenRepo "https://repo.grails.org/grails/core"
     }
     dependencies {
         test "org.spockframework:spock-grails-support:0.7-groovy-2.0"

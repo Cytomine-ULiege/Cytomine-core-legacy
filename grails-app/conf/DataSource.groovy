@@ -132,7 +132,7 @@ environments {
         dataSource {
             //loggingSql = true
             dbCreate = "create"
-            url = "jdbc:postgresql://localhost:5432/docker"
+            url = "jdbc:postgresql://localhost:5433/docker"
             username = "docker"
             password = "docker"
         }
@@ -173,4 +173,22 @@ grails {
         }
     }
 }
-
+environments {
+    test {
+        grails {
+            mongo {
+                port = 27018
+            }
+        }
+    }
+}
+/*
+environments {
+    test {
+        grails {
+            mongo {
+                databaseName = "cytominetest"
+            }
+        }
+    }
+} */

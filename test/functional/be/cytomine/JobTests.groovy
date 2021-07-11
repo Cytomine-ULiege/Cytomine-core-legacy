@@ -161,6 +161,20 @@ class JobTests  {
         assert 404 == result.code
     }
 
+    void testGetLog() {
+        def job =  BasicInstanceBuilder.getJob()
+        def result = JobAPI.getLog(0L, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 404 == result.code
+        result = JobAPI.getLog(job.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 404 == result.code
+        def log = BasicInstanceBuilder.getAttachedFileNotExist()
+        log.domainClassName = job.class.name
+        log.domainIdent = job.id
+        log.filename = "log.out"
+        log = BasicInstanceBuilder.saveDomain(log)
+        result = JobAPI.getLog(job.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+    }
 
     void testListJobData() {
         Job job = BasicInstanceBuilder.getJob()
