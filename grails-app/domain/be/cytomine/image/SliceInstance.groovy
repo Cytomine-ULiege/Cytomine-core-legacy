@@ -84,6 +84,7 @@ class SliceInstance extends CytomineDomain implements Serializable {
         returnArray['rank'] = domain?.baseSlice?.rank
         returnArray['channelName'] = domain?.baseSlice?.channelName
         returnArray['channelColor'] = domain?.baseSlice?.channelColor
+        returnArray['zName'] = domain?.baseSlice?.zName
 
         returnArray
     }
