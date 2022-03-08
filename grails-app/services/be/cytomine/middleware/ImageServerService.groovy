@@ -187,9 +187,7 @@ class ImageServerService extends ModelService {
         parameters.uploadedFile = uploadedFileId
         parameters.companionFile = companionFileId
         parameters.core = UrlApi.serverUrl()
-        return JSON.parse(new String(
-                makeRequest("/hdf5.json", server, parameters, "json", "POST", [:], true)
-        ))
+        return makeRequest("/hdf5.json", server, parameters, "json", "POST", [:], true)
     }
 
     //TODO
@@ -203,7 +201,7 @@ class ImageServerService extends ModelService {
         parameters.location = geometry.toString()
         parameters.minSlice = params.minSlice
         parameters.maxSlice = params.maxSlice
-        return JSON.parse(new String(makeRequest("/profile.json", server, parameters, "json", null, [:], true)))
+        return makeRequest("/profile.json", server, parameters, "json", null, [:], true)
     }
 
     //TODO
@@ -219,7 +217,7 @@ class ImageServerService extends ModelService {
         parameters.maxSlice = params.maxSlice
         parameters.axis = params.axis
         parameters.dimension = params.dimension
-        return JSON.parse(new String(makeRequest("/profile/projections.json", server, parameters, "json", null, [:], true)))
+        return makeRequest("/profile/projections.json", server, parameters, "json", null, [:], true)
     }
 
     //TODO
