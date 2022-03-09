@@ -119,6 +119,7 @@ class BootstrapOldVersionService {
         def sql = new Sql(dataSource)
         sql.executeUpdate("UPDATE image_filter SET available = true WHERE available IS NULL;")
         bootstrapUtilsService.updateSqlColumnConstraint("image_filter", "available", "DROP NOT NULL")
+        // TODO remove base url column
         sql.close()
 
         // Delete forever histograms stored in database. This feature was experimental and is replaced by PIMS.

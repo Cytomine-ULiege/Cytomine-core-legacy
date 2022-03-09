@@ -98,7 +98,7 @@ class AnnotationListingService extends ModelService {
 
         def realColumn = []
         def request = al.getAnnotationsRequest()
-        log.info(request)
+        log.debug(request)
 
         boolean termAsked = false
         boolean trackAsked = false
