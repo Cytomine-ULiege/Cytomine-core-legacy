@@ -96,7 +96,7 @@ class CompanionFileService extends ModelService {
 
         UploadedFile parent = image.uploadedFile
         Path parentPath = Paths.get(parent.filename).parent
-        def destinationPath = parentPath.resolve(filename).toString()
+        def destinationPath = parentPath.resolve("processed/" + filename).toString()
         UploadedFile uf = new UploadedFile(
                 parent: parent, imageServer: parent.imageServer, contentType: contentType,
                 storage: parent.storage, user: cytomineService.currentUser,
