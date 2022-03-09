@@ -48,6 +48,8 @@ class AbstractSlice extends CytomineDomain implements Serializable {
 
     String channelColor
 
+    String zName
+
     @RestApiObjectFields(params = [
             @RestApiObjectField(apiFieldName = "rank", description = "The rank of the slice computed as ['channel' + 'image.channels' * ('zStack' + 'image.depth' * 'time')]", allowedType = "int", useForCreation = false),
             @RestApiObjectField(apiFieldName = "path", description = "The internal path of the file", allowedType = "string", useForCreation = false),
@@ -69,6 +71,7 @@ class AbstractSlice extends CytomineDomain implements Serializable {
         channelName nullable: true, blank: true
         channelColor nullable: true, blank: true
         mime nullable: true
+        zName nullable: true, blank: true
     }
 
     void checkAlreadyExist() {
@@ -94,6 +97,7 @@ class AbstractSlice extends CytomineDomain implements Serializable {
         domain.time = JSONUtils.getJSONAttrInteger(json, "time", 0)
         domain.channelName = JSONUtils.getJSONAttrStr(json, "channelName", false)
         domain.channelColor = JSONUtils.getJSONAttrStr(json, "channelColor", false)
+        domain.zName = JSONUtils.getJSONAttrStr(json, "zName", false)
 
         domain
     }
@@ -111,6 +115,7 @@ class AbstractSlice extends CytomineDomain implements Serializable {
         returnArray['time'] = domain?.time
         returnArray['channelName'] = domain?.channelName
         returnArray['channelColor'] = domain?.channelColor
+        returnArray['zName'] = domain?.zName
 
         returnArray['rank'] = domain?.rank
 
