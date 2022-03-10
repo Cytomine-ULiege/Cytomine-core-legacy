@@ -25,7 +25,7 @@ import grails.converters.JSON
  * Date: 6/12/11
  * This class implement all method to easily get/create/update/delete/manage Software to Cytomine with HTTP request during functional test
  */
-class SoftwareAPI extends DomainAPI {
+class ProcessingServerAPI extends DomainAPI {
 
     static def show(Long id, String username, String password) {
         String URL = Infos.CYTOMINEURL + "api/software/" + id + ".json"
@@ -52,12 +52,6 @@ class SoftwareAPI extends DomainAPI {
     static def delete(def id, String username, String password) {
         String URL = Infos.CYTOMINEURL + "api/software/" + id + ".json"
         return doDELETE(URL,username,password)
-    }        "/api/processing_server.$format"(controller: "restProcessingServer") {
-        action = [GET: "list", POST: "add"]
-    }
-
-    "/api/processing_server/$id.$format"(controller: "restProcessingServer") {
-        action = [GET: "show", PUT: "update", DELETE: "delete"]
     }
 
 }

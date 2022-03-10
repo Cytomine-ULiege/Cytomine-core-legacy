@@ -173,6 +173,7 @@ grails {
         }
     }
 }
+
 environments {
     test {
         grails {
