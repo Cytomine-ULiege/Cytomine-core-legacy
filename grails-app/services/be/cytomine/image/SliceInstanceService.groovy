@@ -54,7 +54,6 @@ class SliceInstanceService extends ModelService {
     def list(ImageInstance image, String sortedProperty = null, String sortDirection = null, Long max  = 0, Long offset = 0, searchParameters = []) {
         securityACLService.check(image, READ)
         def validSearchParameters = getDomainAssociatedSearchParameters(SliceInstance, searchParameters)
-
         Closure sorting = {
             order("as.time", "asc")
             order("as.zStack", "asc")
@@ -62,11 +61,12 @@ class SliceInstanceService extends ModelService {
         }
 
         criteriaRequestWithPagination(SliceInstance, max, offset, {
-                createAlias("baseSlice", "as")
-                eq("image", image)
-                isNull("deleted")
-                fetchMode("baseSlice", FetchMode.JOIN)
-            }, validSearchParameters, sortedProperty, sortDirection, sorting)
+            createAlias("baseSlice", "as")
+            isNull("deleted")
+            eq("image", image)
+            fetchMode("baseSlice", FetchMode.JOIN)
+        }, validSearchParameters, sortedProperty, sortDirection, sorting)
+
     }
 
     def add(def json) {

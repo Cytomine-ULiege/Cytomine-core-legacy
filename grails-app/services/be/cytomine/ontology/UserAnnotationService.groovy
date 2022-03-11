@@ -209,6 +209,26 @@ class UserAnnotationService extends ModelService {
     }
 
     /**
+     * List all annotation with a very light structure: id, project and crop url
+     */
+    def listLight() {
+        securityACLService.checkAdmin(cytomineService.currentUser)
+        String request = "" +
+                "SELECT a.id as id, a.project_id as project FROM user_annotation a, image_instance ii, abstract_image ai WHERE a.image_id = ii.id AND ii.base_image_id = ai.id AND ai.original_filename not like '%ndpi%svs%' AND GeometryType(a.location) != 'POINT' AND st_area(a.location) < 1500000 ORDER BY st_area(a.location) DESC"
+        def data = []
+        def sql = new Sql(dataSource)
+        sql.eachRow(request) {
+
+            long idAnnotation = it[0]
+            long idContainer = it[1]
+            def url = UrlApi.getUserAnnotationCropWithAnnotationIdWithMaxSize(idAnnotation)
+            data << [id: idAnnotation, container: idContainer, url: url]
+        }
+        sql.close()
+        data
+    }
+
+    /**
      * Add the new domain with JSON data
      * @param json New domain data
      * @return Response structure (created domain data,..)

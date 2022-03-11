@@ -388,7 +388,6 @@ class BootstrapOldVersionService {
         }
 
 
-
         /****** ABSTRACT IMAGE ******/
         log.info "Migration of abstract images"
 

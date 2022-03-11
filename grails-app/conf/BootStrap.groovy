@@ -128,11 +128,6 @@ class BootStrap {
             }
         }
 
-        // TODO : delete this sql in v2.1
-        if (!bootstrapUtilsService.checkSqlColumnExistence("sec_user", "origin")) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE sec_user ADD COLUMN origin VARCHAR;")
-        }
-
         if (!bootstrapUtilsService.checkSqlColumnExistence("sec_user", "language")) {
             new Sql(dataSource).executeUpdate("ALTER TABLE sec_user ADD COLUMN language VARCHAR;")
         }
@@ -216,7 +211,6 @@ class BootStrap {
 
         log.info "create multiple IS and Retrieval..."
         bootstrapUtilsService.createMultipleIS()
-        bootstrapUtilsService.updateDefaultProcessingServer()
         bootstrapUtilsService.updateDefaultProcessingServer()
 
         bootstrapUtilsService.fillProjectConnections();

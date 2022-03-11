@@ -606,7 +606,6 @@ abstract class ModelService {
             }
         }
 
-
         return criteriaRequestWithPagination(domain, max, offset, preselection, searchParameters, sorting)
     }
 

@@ -25,8 +25,7 @@ import be.cytomine.api.RestController
 import be.cytomine.image.CompanionFile
 import be.cytomine.image.ImageInstance
 import be.cytomine.image.SliceInstance
-import be.cytomine.image.multidim.ImageGroup
-import be.cytomine.meta.Property
+import be.cytomine.image.group.ImageGroup
 import be.cytomine.ontology.UserAnnotation
 import be.cytomine.project.Project
 import be.cytomine.security.SecUser
@@ -61,6 +60,7 @@ class RestImageInstanceController extends RestController {
     def securityACLService
     def imageServerService
     def statsService
+    def imageGroupService
 
     @RestApiMethod(description="Get an image instance")
     @RestApiParams(params=[

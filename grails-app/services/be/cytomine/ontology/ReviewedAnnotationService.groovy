@@ -363,20 +363,10 @@ class ReviewedAnnotationService extends ModelService {
         annotation.terms?.clear()
     }
 
-    def deleteDependentProperty(ReviewedAnnotation ra, Transaction transaction, Task task = null) {
-        Property.findAllByDomainIdent(ra.id).each {
-            propertyService.delete(it,transaction,null,false)
-        }
-
-    }
-
     def annotationLinkService
     def deleteDependentAnnotationLink(ReviewedAnnotation ua, Transaction transaction, Task task = null) {
         AnnotationLink.findAllByAnnotationIdent(ua.id).each {
             annotationLinkService.delete(it, transaction, task)
         }
     }
-
-
-
 }
