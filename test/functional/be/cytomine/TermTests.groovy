@@ -40,10 +40,19 @@ class TermTests  {
 
   void testListOntologyTermByOntologyWithCredential() {
       Ontology ontology = BasicInstanceBuilder.getOntology()
+      def term = BasicInstanceBuilder.getTermNotExist(ontology, true)
       def result = TermAPI.listByOntology(ontology.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
       assert 200 == result.code
       def json = JSON.parse(result.data)
       assert json.collection instanceof JSONArray
+      int size = json.collection.size()
+      result = TermAPI.delete(term.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+      assert 200 == result.code
+      result = TermAPI.listByOntology(ontology.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+      assert 200 == result.code
+      json = JSON.parse(result.data)
+      assert json.collection instanceof JSONArray
+      assert size == json.collection.size()+1
   }
 
   void testListTermOntologyByOntologyWithOntologyNotExist() {
@@ -53,10 +62,19 @@ class TermTests  {
 
     void testListOntologyTermByProjectWithCredential() {
         Project project = BasicInstanceBuilder.getProject()
+        def term = BasicInstanceBuilder.getTermNotExist(project.ontology, true)
         def result = TermAPI.listByProject(project.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         def json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
+        int size = json.collection.size()
+        result = TermAPI.delete(term.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        result = TermAPI.listByProject(project.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert size == json.collection.size()+1
     }
 
     void testListTermOntologyByProjectWithProjectNotExist() {
@@ -66,18 +84,27 @@ class TermTests  {
 
 
   void testListTermWithCredential() {
+      def term = BasicInstanceBuilder.getTermNotExist(BasicInstanceBuilder.getOntology(), true)
       def result = TermAPI.list(Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
       assert 200 == result.code
       def json = JSON.parse(result.data)
       assert json.collection instanceof JSONArray
+      int size = json.collection.size()
+      result = TermAPI.delete(term.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+      assert 200 == result.code
+      result = TermAPI.list(Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+      assert 200 == result.code
+      json = JSON.parse(result.data)
+      assert json.collection instanceof JSONArray
+      assert size == json.collection.size()+1
   }
 
-  void testShowTermWithCredential() {
-      def result = TermAPI.show(BasicInstanceBuilder.getTerm().id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
-      assert 200 == result.code
-      def json = JSON.parse(result.data)
-      assert json instanceof JSONObject
-  }
+    void testShowTermWithCredential() {
+        def result = TermAPI.show(BasicInstanceBuilder.getTerm().id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        def json = JSON.parse(result.data)
+        assert json instanceof JSONObject
+    }
 
   void testAddTermCorrect() {
       def termToAdd = BasicInstanceBuilder.getTermNotExist()
@@ -133,19 +160,19 @@ class TermTests  {
        assert json instanceof JSONObject
        int idTerm = json.term.id
  
-       def showResult = TermAPI.show(idTerm, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
-       json = JSON.parse(showResult.data)
+       result = TermAPI.show(idTerm, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+       json = JSON.parse(result.data)
        BasicInstanceBuilder.compare(data.mapNew, json)
- 
-       showResult = TermAPI.undo()
+
+       result = TermAPI.undo()
        assert 200 == result.code
-       showResult = TermAPI.show(idTerm, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
-       BasicInstanceBuilder.compare(data.mapOld, JSON.parse(showResult.data))
- 
-       showResult = TermAPI.redo()
+       result = TermAPI.show(idTerm, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+       BasicInstanceBuilder.compare(data.mapOld, JSON.parse(result.data))
+
+       result = TermAPI.redo()
        assert 200 == result.code
-       showResult = TermAPI.show(idTerm, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
-       BasicInstanceBuilder.compare(data.mapNew, JSON.parse(showResult.data))
+       result = TermAPI.show(idTerm, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+       BasicInstanceBuilder.compare(data.mapNew, JSON.parse(result.data))
    }
  
    void testUpdateTermNotExist() {

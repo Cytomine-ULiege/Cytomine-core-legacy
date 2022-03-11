@@ -1,4 +1,5 @@
 package be.cytomine.image
+
 /*
 * Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
@@ -15,7 +16,6 @@ package be.cytomine.image
 * limitations under the License.
 */
 
-import be.cytomine.Exception.ForbiddenException
 import be.cytomine.api.UrlApi
 import be.cytomine.command.AddCommand
 import be.cytomine.command.Command
@@ -23,6 +23,7 @@ import be.cytomine.command.DeleteCommand
 import be.cytomine.command.EditCommand
 import be.cytomine.command.Transaction
 import be.cytomine.image.server.Storage
+import be.cytomine.Exception.ForbiddenException
 import be.cytomine.security.SecUser
 import be.cytomine.security.User
 import be.cytomine.security.UserJob
@@ -77,22 +78,24 @@ class UploadedFileService extends ModelService {
     def listWithDetails(User user, def searchParameters = [], def sortedProperty = "created", def sortDirection = "desc", Boolean withTreeDetails = false) {
         securityACLService.checkIsSameUser(user, cytomineService.currentUser)
 
-        String search = ""
-        searchParameters.each {
-            search += "AND uf.${StringUtils.toSnakeCase(it.field)} ${it.sqlOperator} '${it.value}' "
+        def validatedSearchParameters = getDomainAssociatedSearchParameters(UploadedFile, searchParameters)
+        validatedSearchParameters.findAll { !it.property.contains(".") }.each {
+            it.property = "uf." + it.property
         }
+
+        def sqlSearchConditions = searchParametersToSQLConstraints(validatedSearchParameters)
+        String search = sqlSearchConditions.data.collect { it.sql }.join(" AND ")
 
         String sort = ""
         if (["content_type", "id", "created", "filename", "originalFilename", "size", "status"].contains(sortedProperty)) {
-            sort += "uf.${StringUtils.toSnakeCase(sortedProperty)}"
+            sort = "uf.${StringUtils.toSnakeCase(sortedProperty)}"
+        } else if(withTreeDetails && sortedProperty == "globalSize") {
+            sort = "COALESCE(SUM(DISTINCT tree.size),0)+uf.size"
+        } else {
+            sort = "uf.created "
         }
-        else if(withTreeDetails && sortedProperty == "globalSize") {
-            sort += "COALESCE(SUM(DISTINCT tree.size),0)+uf.size"
-        }
-
-        if (!sort.isEmpty()) {
-            sort = "ORDER BY $sort $sortDirection"
-        }
+        sort = " ORDER BY $sort "
+        sort += (sortDirection.equals("desc")) ? " DESC " : " ASC "
 
         String treeSelect = ""
         String treeJoin = ""
@@ -129,13 +132,20 @@ class UploadedFileService extends ModelService {
                 "AND (uf.parent_id IS NULL OR parent.content_type IN ('" + UploadedFile.archiveFormats().join("','") + "')) " +
                 "AND uf.content_type NOT IN ('" + UploadedFile.archiveFormats().join("','") + "') " +
                 "AND uf.deleted IS NULL " +
-                search +
-                "GROUP BY uf.id, ai.id " +
+                "AND " +
+                (search==null || search.isEmpty() ? "true" : search) +
+                " GROUP BY uf.id, ai.id " +
                 sort
 
         def data = []
         def sql = new Sql(dataSource)
-        sql.eachRow(request, [username: user.username]) { resultSet ->
+        def mapParams = sqlSearchConditions.sqlParameters
+        log.debug request
+        if (mapParams instanceof List && mapParams.isEmpty()) {
+            mapParams = [:] // if sqlSearchConditions.sqlParameters is empty, it return a list, otherwise a map (a bit tricky...).
+        }
+        mapParams.put("username", user.username)
+        sql.eachRow(request, mapParams) { resultSet ->
             def row = StringUtils.keysToCamelCase(resultSet.toRowResult())
             row.isArchive = UploadedFile.archiveFormats().contains(row.contentType)
             row.thumbURL = (row.image) ? UrlApi.getAbstractImageThumbUrl(row.image as Long) : null

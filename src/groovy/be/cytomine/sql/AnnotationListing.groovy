@@ -340,7 +340,14 @@ abstract class AnnotationListing {
         if (kmeansValue >= 3) {
             def requestHeadList = []
             columns.each {
-                requestHeadList << it.value + " as " + it.key
+                if (it.key == 'term' && !(this instanceof ReviewedAnnotationListing)) {
+                    String table =""
+                    if(it.value.contains("aat")) table = "aat"
+                    else if(it.value.contains("at")) table = "at"
+                    requestHeadList << "CASE WHEN ${table}.deleted IS NOT NULL THEN NULL ELSE ${it.value} END as ${it.key}"
+                } else {
+                    requestHeadList << it.value + " as " + it.key
+                }
             }
 
             if (track || tracks) {
@@ -484,7 +491,11 @@ abstract class AnnotationListing {
                 throw new ObjectNotFoundException("Term $term not exist!")
             }
             addIfMissingColumn('term')
-            return " AND (at.term_id = ${term}" + ((noTerm) ? " OR at.term_id IS NULL" : "") + ")\n"
+
+            if (this instanceof ReviewedAnnotationListing)
+                return " AND (at.term_id = ${term}" + ((noTerm) ? " OR at.term_id IS NULL" : "") + ")\n"
+            else
+                return " AND ((at.term_id = ${term} AND at.deleted IS NULL)" + ((noTerm) ? " OR at.term_id IS NULL" : "") + ")\n"
         } else {
             return ""
         }
@@ -502,7 +513,10 @@ abstract class AnnotationListing {
     def getTermsConst() {
         if (terms) {
             addIfMissingColumn('term')
-            return "AND (at.term_id IN (${terms.join(',')})" + ((noTerm) ? " OR at.term_id IS NULL" : "") + ")\n"
+            if (this instanceof ReviewedAnnotationListing)
+                return " AND (at.term_id IN (${terms.join(',')})" + ((noTerm) ? " OR at.term_id IS NULL" : "") + ")\n"
+            else
+                return " AND ((at.term_id IN (${terms.join(',')}) AND at.deleted IS NULL)" + ((noTerm) ? " OR at.term_id IS NULL" : "") + ")\n"
         } else {
             return ""
         }
@@ -598,7 +612,7 @@ abstract class AnnotationListing {
                 throw new ObjectNotFoundException("Term $suggestedTerm not exist!")
             }
             addIfMissingColumn('algo')
-            return "AND aat.term_id = ${suggestedTerm}\n"
+            return "AND aat.term_id = ${suggestedTerm}  AND aat.deleted IS NULL \n"
         } else {
             return ""
         }
@@ -965,6 +979,8 @@ class AlgoAnnotationListing extends AnnotationListing {
         def from = "FROM algo_annotation a "
         def where = "WHERE true\n"
 
+        if(tags) from += " LEFT OUTER JOIN tag_domain_association tda ON a.id = tda.domain_ident AND tda.domain_class_name = '${getDomainClass()}' "
+
         if (multipleTerm) {
             from += "LEFT OUTER JOIN (SELECT * FROM algo_annotation_term WHERE deleted IS NULL) aat ON a.id = aat.annotation_ident "
             from += "LEFT OUTER JOIN (SELECT * FROM algo_annotation_term WHERE deleted IS NULL) aat2 ON a.id = aat2.annotation_ident "
@@ -1003,8 +1019,6 @@ class AlgoAnnotationListing extends AnnotationListing {
             from += "INNER JOIN sec_user u ON a.user_id = u.id INNER JOIN job j ON u.job_id = j.id INNER JOIN software s ON j.software_id = s.id "
         }
 
-        if(tags) from += " LEFT OUTER JOIN tag_domain_association tda ON a.id = tda.domain_ident AND tda.domain_class_name = '${getDomainClass()}' "
-
         return from + "\n" + where
     }
 
@@ -1015,7 +1029,7 @@ class AlgoAnnotationListing extends AnnotationListing {
     def getTermConst() {
         if (term) {
             addIfMissingColumn('term')
-            return " AND (aat.term_id = ${term}" + ((noTerm) ? " OR aat.term_id IS NULL" : "") + ")\n"
+            return " AND ((aat.term_id = ${term} AND aat.deleted IS NULL)" + ((noTerm) ? " OR aat.term_id IS NULL" : "") + ")\n"
         } else {
             return ""
         }
@@ -1025,7 +1039,7 @@ class AlgoAnnotationListing extends AnnotationListing {
 
         if (terms) {
             addIfMissingColumn('term')
-            return "AND (aat.term_id IN (${terms.join(',')})" + ((noTerm) ? " OR aat.term_id IS NULL" : "") + ")\n"
+            return "AND ((aat.term_id IN (${terms.join(',')}) AND aat.deleted IS NULL)" + ((noTerm) ? " OR aat.term_id IS NULL" : "") + ")\n"
         } else {
             return ""
         }
@@ -1148,6 +1162,8 @@ class ReviewedAnnotationListing extends AnnotationListing {
         def from = "FROM reviewed_annotation a "
         def where = "WHERE true\n"
 
+        if(tags) from += " LEFT OUTER JOIN tag_domain_association tda ON a.id = tda.domain_ident AND tda.domain_class_name = '${getDomainClass()}' "
+
         if (multipleTerm) {
             from += "LEFT OUTER JOIN reviewed_annotation_term at ON a.id = at.reviewed_annotation_terms_id "
             from += "LEFT OUTER JOIN reviewed_annotation_term at2 ON a.id = at2.reviewed_annotation_terms_id "
@@ -1182,8 +1198,6 @@ class ReviewedAnnotationListing extends AnnotationListing {
         if (columnToPrint.contains('user')) {
             from += "INNER JOIN sec_user u ON a.user_id = u.id "
         }
-
-        if(tags) from += " LEFT OUTER JOIN tag_domain_association tda ON a.id = tda.domain_ident AND tda.domain_class_name = '${getDomainClass()}' "
 
         return from + "\n" + where
     }

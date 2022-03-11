@@ -47,6 +47,7 @@ class TrackService extends ModelService {
         Track track = Track.read(id)
         if (track) {
             securityACLService.check(track, READ)
+            checkDeleted(track)
         }
         track
     }
@@ -59,6 +60,7 @@ class TrackService extends ModelService {
     def list(SliceInstance slice) {
         securityACLService.check(slice.container(), READ)
         AnnotationTrack.createCriteria().list {
+            isNull("deleted")
             eq("slice", slice)
             projection {
                 groupProperty("track")
@@ -97,7 +99,7 @@ class TrackService extends ModelService {
         json.project = project.id
 
         securityACLService.check(project, READ)
-        securityACLService.checkisNotReadOnly(project)
+        securityACLService.checkFullOrRestrictedForOwner(image, image.user)
 
         SecUser currentUser = cytomineService.getCurrentUser()
         Command c = new AddCommand(user: currentUser)
@@ -106,7 +108,7 @@ class TrackService extends ModelService {
 
     def update(Track track, def json) {
         securityACLService.check(track, READ)
-        securityACLService.checkisNotReadOnly(track)
+        securityACLService.checkFullOrRestrictedForOwner(track.image, track.image.user)
         SecUser currentUser = cytomineService.getCurrentUser()
 
         ImageInstance image = imageInstanceService.read(json.image)
@@ -119,7 +121,7 @@ class TrackService extends ModelService {
 
     def delete(Track track, Transaction transaction = null, Task task = null, boolean printMessage = true) {
         securityACLService.check(track, READ)
-        securityACLService.checkisNotReadOnly(track)
+        securityACLService.checkFullOrRestrictedForOwner(track.image, track.image.user)
 
         SecUser currentUser = cytomineService.getCurrentUser()
         def jsonNewData = JSON.parse(track.encodeAsJSON())

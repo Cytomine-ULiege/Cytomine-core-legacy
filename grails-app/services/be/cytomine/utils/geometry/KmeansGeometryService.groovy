@@ -124,7 +124,7 @@ class KmeansGeometryService {
 
         def ruleLine = rules.get(Math.min(ratio25,100))
 
-        int numberOfAnnotation = annotationIndexService.count(slices,user)
+        int numberOfAnnotation = Math.max(0, annotationIndexService.count(slices,user))
 
         def rule = getRuleForNumberOfAnnotations(numberOfAnnotation, ruleLine)
 

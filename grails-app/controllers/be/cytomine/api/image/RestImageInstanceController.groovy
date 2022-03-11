@@ -25,7 +25,8 @@ import be.cytomine.api.RestController
 import be.cytomine.image.CompanionFile
 import be.cytomine.image.ImageInstance
 import be.cytomine.image.SliceInstance
-import be.cytomine.image.group.ImageGroup
+import be.cytomine.image.multidim.ImageGroup
+import be.cytomine.meta.Property
 import be.cytomine.ontology.UserAnnotation
 import be.cytomine.project.Project
 import be.cytomine.security.SecUser
@@ -515,7 +516,12 @@ class RestImageInstanceController extends RestController {
 
     def download() {
         ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+        securityACLService.check(imageInstance, READ)
         if (imageInstance) {
+            Project project = imageInstance.project
+            boolean canDownload = project.areImagesDownloadable
+            if(!canDownload) securityACLService.checkIsAdminContainer(project)
+
             String url = imageServerService.downloadUri(imageInstance.baseImage)
             redirect(url: url)
         } else {
@@ -559,7 +565,7 @@ class RestImageInstanceController extends RestController {
             bounds.put("width", [min : abstractImages.min{it.width}?.width, max : abstractImages.max{it.width}?.width])
             bounds.put("height", [min : abstractImages.min{it.height}?.height, max : abstractImages.max{it.height}?.height])
             bounds.put("magnification", [list : images.collect{it.magnification}.unique(), min : bounds["magnification"]?.min, max : bounds["magnification"]?.max])
-            bounds.put("resolution", [list : images.collect{it.physicalSizeX}.unique(), min : bounds["resolution"]?.min, max : bounds["resolution"]?.max])
+            bounds.put("resolution", [list : images.collect{it.physicalSizeX}.unique(), min : bounds["physicalSizeX"]?.min, max : bounds["physicalSizeX"]?.max])
             bounds.put("format", [list : abstractImages.collect{it?.uploadedFile?.contentType}.unique()])
             bounds.put("mimeType", [list : abstractImages.collect{it?.uploadedFile?.contentType}.unique()])
         }

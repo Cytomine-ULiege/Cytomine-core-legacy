@@ -638,8 +638,8 @@ class RestAnnotationDomainController extends RestController {
                 data.id = annotation.id
                 data.area = (int) Math.floor(annotation.area)
                 data.perimeter = (int) Math.floor(annotation.perimeter)
-                data.XCentroid = (int) Math.floor(annotation.x)
-                data.YCentroid = (int) Math.floor(annotation.y)
+                data.XCentroid = (int) Math.floor(annotation.centroid.x)
+                data.YCentroid = (int) Math.floor(annotation.centroid.y)
 
                 data.image = annotation.image
                 data.filename = annotation.originalfilename
@@ -1241,7 +1241,7 @@ class RestAnnotationDomainController extends RestController {
         if (coveringAnnotations.isEmpty()) return
 
         //Get the based annotation
-        UserAnnotation based = UserAnnotation.read(coveringAnnotations.first())
+        UserAnnotation based = userAnnotationService.read(coveringAnnotations.first())
 
         //Get the term of the based annotation, it will be the main term
         def basedTerms = based.termsId()

@@ -21,11 +21,6 @@ import be.cytomine.security.UserJob
 import be.cytomine.test.Infos
 import grails.converters.JSON
 
-/**
- * User: lrollus
- * Date: 6/12/11
- * This class implement all method to easily get/create/update/delete/manage Job to Cytomine with HTTP request during functional test
- */
 class JobAPI extends DomainAPI {
 
     static def show(Long id, String username, String password) {
@@ -81,9 +76,22 @@ class JobAPI extends DomainAPI {
         return doGET(URL, username, password)
     }
 
+    static def listByProject(Long idProject, def searchParameters, String username, String password) {
+        String URL = Infos.CYTOMINEURL + "api/job.json?project=$idProject&${convertSearchParameters(searchParameters)}&max=0&offset=0"
+        return doGET(URL, username, password)
+    }
+
+
     static def create(String json, String username, String password) {
         String URL = Infos.CYTOMINEURL + "api/job.json"
         def result = doPOST(URL,json,username,password)
+        result.data = Job.get(JSON.parse(result.data)?.job?.id)
+        return result
+    }
+
+    static def copy(def id, String username, String password) {
+        String URL = Infos.CYTOMINEURL + "api/job/${id}/copy.json"
+        def result = doPOST(URL, "",username,password)
         result.data = Job.get(JSON.parse(result.data)?.job?.id)
         return result
     }
@@ -126,6 +134,11 @@ class JobAPI extends DomainAPI {
     static def execute(def id,String username,String password) {
         String URL = Infos.CYTOMINEURL + "/api/job/$id/execute.json"
         return doPOST(URL,"", username, password)
+    }
+
+    static def getLog(def id,String username,String password) {
+        String URL = Infos.CYTOMINEURL + "/api/job/$id/log.json"
+        return doGET(URL, username, password)
     }
 
     static def showUserJob(Long id,String username,String password) {

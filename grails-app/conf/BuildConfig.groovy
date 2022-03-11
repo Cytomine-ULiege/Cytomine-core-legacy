@@ -20,7 +20,7 @@ grails.reload.enabled = true
 grails.project.class.dir = "target/classes"
 grails.project.test.class.dir = "target/test-classes"
 grails.project.test.reports.dir = "target/test-reports"
-grails.project.war.file = "core.war"
+grails.project.war.file = "target/${appName}.war"
 grails.project.dependency.resolver = "maven"
 
 //UNCOMMENT TO HAVE WORKING TEST
@@ -87,13 +87,14 @@ grails.project.dependency.resolution = {
         compile( "commons-validator:commons-validator:1.5.0" ) {
             excludes 'xml-apis','commons-digester','commons-logging','commons-beanutils', 'commons-collections'
         }
+        compile 'com.sun.mail:javax.mail:1.6.0'
     }
     plugins {
         compile ":mongodb:3.0.2"
         runtime ':hibernate4:4.3.5.5'
         build ':tomcat:7.0.54'
         compile ':cache:1.1.7'
-//        compile ":grails-melody:1.49.0"
+        //compile ":grails-melody:1.49.0"
         compile ":rest-api-doc:0.6"
         compile ":rest:0.8"
         compile ':spring-security-core:2.0-RC4'
@@ -106,7 +107,7 @@ grails.project.dependency.resolution = {
         runtime ":resources:1.2.8"
         compile ":executor:0.3"
         test ":code-coverage:2.0.3-3"
-        compile ":mail:1.0.7"
+        //compile ":mail:1.0.7"
         test(":spock:0.7") {
             exclude "spock-grails-support"
         }

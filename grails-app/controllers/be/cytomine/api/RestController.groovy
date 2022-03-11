@@ -351,6 +351,23 @@ class RestController {
         }
     }
 
+    protected def responseFile(String name, File f) {
+        response.setContentType "application/octet-stream"
+        response.setHeader "Content-disposition", "attachment; filename=${name}"
+
+        BufferedInputStream bufferedInputStream = f.newInputStream()
+        response.outputStream << bufferedInputStream
+        response.outputStream.flush()
+        bufferedInputStream.close()
+    }
+
+    protected def responseFile(String name, byte[] array) {
+        response.setContentType "application/octet-stream"
+        response.setHeader "Content-disposition", "attachment; filename=${name}"
+        response.outputStream << array
+        response.outputStream.flush()
+    }
+
     protected def responseImage(ImageResponse image) {
         String contentType = image.headers.get("Content-Type")
         if (request.method == 'HEAD') {
@@ -432,7 +449,7 @@ class RestController {
                         value = "%$value%"
 
                     def sqlOperator = (operator == SEARCH_PARAM_EQUALS) ? "=" : operator
-                    searchParameters << [operator: operator, field: field, value: value, sqlOperator: sqlOperator]
+                    searchParameters << [operator: operator, field: field, values: value, sqlOperator: sqlOperator]
                 }
             }
         }

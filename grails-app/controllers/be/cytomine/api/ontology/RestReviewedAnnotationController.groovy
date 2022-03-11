@@ -30,6 +30,14 @@ import be.cytomine.project.Project
 import be.cytomine.security.SecUser
 import be.cytomine.utils.Task
 import grails.converters.JSON
+import org.apache.commons.io.IOUtils
+import org.apache.http.HttpResponse
+import org.apache.http.NameValuePair
+import org.apache.http.client.HttpClient
+import org.apache.http.client.entity.UrlEncodedFormEntity
+import org.apache.http.client.methods.HttpPost
+import org.apache.http.impl.client.DefaultHttpClient
+import org.apache.http.message.BasicNameValuePair
 import org.restapidoc.annotation.*
 import org.restapidoc.pojo.RestApiParamType
 import static org.springframework.security.acls.domain.BasePermission.READ
@@ -176,6 +184,9 @@ class RestReviewedAnnotationController extends RestController {
                 securityACLService.checkFullOrRestrictedForOwner(image,image.user)
                 image.reviewStart = new Date()
                 image.reviewUser = cytomineService.currentUser
+                if (image.reviewUser && image.reviewUser.algo()) {
+                    throw new WrongArgumentException("The review user ${image.reviewUser} is not a real user (a userjob)");
+                }
                 reviewedAnnotationService.saveDomain(image)
 
                 response.message = image.reviewUser.username + " start reviewing on " + image.baseImage.filename
@@ -529,7 +540,7 @@ class RestReviewedAnnotationController extends RestController {
     def downloadDocumentByProject() {
         Long afterThan = params.getLong('afterThan')
         Long beforeThan = params.getLong('beforeThan')
-        reportService.createAnnotationDocuments(params.long('id'), params.terms, params.noTerm, params.multipleTerms,
+        reportService.createAnnotationDocuments(params.long('id'), params.terms, params.boolean("noTerm", false), params.boolean("multipleTerms", false),
                 params.reviewUsers, params.images, afterThan, beforeThan, params.format, response, "REVIEWEDANNOTATION")
     }
 
@@ -561,7 +572,6 @@ class RestReviewedAnnotationController extends RestController {
         } else {
             responseNotFound("ReviewedAnnotation", params.id)
         }
-
     }
 
     @RestApiMethod(description="Get a binary mask of a reviewed annotation (image area framing annotation). Equivalent to crop with 'mask' type.", extensions=["png", "jpg", "tiff"])

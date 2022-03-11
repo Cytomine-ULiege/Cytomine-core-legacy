@@ -115,9 +115,14 @@ class SharedAnnotationService extends ModelService {
             params.geometry = annotation.location
             params.complete = true
             params.maxSize = 512
-            ImageResponse crop = imageServerService.crop(annotation, params)
-            InputStream is = new ByteArrayInputStream(crop.content);
-            BufferedImage bufferedImage = ImageIO.read(is)
+            BufferedImage bufferedImage
+            try {
+                ImageResponse crop = imageServerService.crop(annotation, params)
+                InputStream is = new ByteArrayInputStream(crop.content);
+                bufferedImage = ImageIO.read(is)
+            } catch(Exception e) {
+                bufferedImage = null
+            }
 
             log.info "Image " + bufferedImage
 
@@ -176,21 +181,22 @@ class SharedAnnotationService extends ModelService {
             json.receivers = receivers.collect{it.id}
         }
 
+        securityACLService.checkFullOrRestrictedForOwner(annotation, annotation.user)
+        def result =  executeCommand(new AddCommand(user: sender), null,json)
 
-        log.info "send mail to " + receiversEmail
-        try {
-            notificationService.notifyShareAnnotation(sender, receiversEmail, json, attachments, cid)
-        } catch (MiddlewareException e) {
-            if(Environment.getCurrent() == Environment.DEVELOPMENT){
-                e.printStackTrace()
-            } else {
-                throw e
+        if (result) {
+            log.info "send mail to " + receiversEmail
+            try {
+                notificationService.notifyShareAnnotation(sender, receiversEmail, json, attachments, cid)
+            } catch (MiddlewareException e) {
+                if(Environment.getCurrent() == Environment.DEVELOPMENT){
+                    e.printStackTrace()
+                } else {
+                    throw e
+                }
             }
         }
 
-
-        securityACLService.checkFullOrRestrictedForOwner(annotation, annotation.user)
-        def result =  executeCommand(new AddCommand(user: sender), null,json)
         return result
     }
 

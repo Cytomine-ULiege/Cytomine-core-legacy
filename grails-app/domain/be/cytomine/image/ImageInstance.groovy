@@ -68,9 +68,6 @@ class ImageInstance extends CytomineDomain implements Serializable {
     @RestApiObjectField(description = "The image max zoom")
     Integer magnification
 
-    @RestApiObjectField(description = "The image resolution (microm per pixel)")
-    Double resolution
-
     @RestApiObjectField(description = "Physical size of a pixel along X axis", mandatory = false)
     Double physicalSizeX
 
@@ -120,7 +117,6 @@ class ImageInstance extends CytomineDomain implements Serializable {
         reviewUser nullable: true
         instanceFilename nullable: true
         magnification nullable: true
-        resolution nullable: true
         physicalSizeX nullable: true
         physicalSizeY nullable: true
         physicalSizeZ nullable: true
@@ -224,7 +220,6 @@ class ImageInstance extends CytomineDomain implements Serializable {
         returnArray['tileSize'] = image?.baseImage?.tileSize
         returnArray['isVirtual'] = image?.baseImage?.isVirtual()
 
-        returnArray['resolution'] = image?.resolution
         returnArray['magnification'] = image?.magnification
         returnArray['bitPerSample'] = image?.baseImage?.bitPerSample
         returnArray['samplePerPixel'] = image?.baseImage?.samplePerPixel
@@ -296,13 +291,13 @@ class ImageInstance extends CytomineDomain implements Serializable {
 
     String getBlindOriginalFilename() {
         if (project?.blindMode)
-            return "[BLIND] ${baseImage?.id}"
+            return "${baseImage?.id}"
         return baseImage?.originalFilename
     }
 
     String getBlindInstanceFilename() {
         if (project?.blindMode)
-            return "[BLIND] ${id}"
+            return "${baseImage?.id}"
         else if (instanceFilename && instanceFilename?.trim() != '')
             return instanceFilename
         else

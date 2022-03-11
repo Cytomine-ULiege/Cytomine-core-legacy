@@ -1,17 +1,5 @@
 package be.cytomine.utils.bootstrap
 
-import be.cytomine.image.AbstractImage
-import be.cytomine.image.AbstractSlice
-import be.cytomine.image.CompanionFile
-import be.cytomine.image.ImageInstance
-import be.cytomine.image.Mime
-import be.cytomine.image.SliceInstance
-import be.cytomine.image.group.ImageGroup
-import be.cytomine.image.multidim.ImageGroupHDF5
-import be.cytomine.image.multidim.ImageSequence
-import be.cytomine.meta.AttachedFile
-import be.cytomine.middleware.ImageServer
-
 /*
 * Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
@@ -28,8 +16,18 @@ import be.cytomine.middleware.ImageServer
 * limitations under the License.
 */
 
+import be.cytomine.image.AbstractImage
+import be.cytomine.image.AbstractSlice
+import be.cytomine.image.CompanionFile
+import be.cytomine.image.ImageInstance
+import be.cytomine.image.Mime
+import be.cytomine.image.SliceInstance
+import be.cytomine.image.group.ImageGroup
+import be.cytomine.image.multidim.ImageGroupHDF5
+import be.cytomine.image.multidim.ImageSequence
+import be.cytomine.meta.AttachedFile
+import be.cytomine.middleware.ImageServer
 import be.cytomine.image.server.Storage
-import be.cytomine.image.server.StorageAbstractImage
 import be.cytomine.image.UploadedFile
 import be.cytomine.middleware.AmqpQueue
 import be.cytomine.meta.Property
@@ -43,10 +41,11 @@ import be.cytomine.security.SecUserSecRole
 import be.cytomine.security.User
 import be.cytomine.meta.Configuration
 import be.cytomine.utils.Version
-import grails.converters.JSON
 import grails.plugin.springsecurity.SpringSecurityUtils
+import grails.util.Holders
 import groovy.sql.Sql
-import org.apache.commons.io.FilenameUtils
+import org.postgresql.util.PSQLException
+import org.springframework.security.acls.domain.BasePermission
 
 /**
  * Cytomine
@@ -67,6 +66,8 @@ class BootstrapOldVersionService {
     def grailsApplication
     def bootstrapUtilsService
     def dataSource
+    def permissionService
+    def secUserService
     def storageService
     def tableService
     def mongo
@@ -79,21 +80,6 @@ class BootstrapOldVersionService {
         def methods = this.metaClass.methods*.name.sort().unique()
         Version version = Version.getLastVersion()
 
-        if(!version.major){
-            methods.findAll { it =~ "init[0-9]" }.each { method ->
-                Long methodDate = Long.parseLong(method.replace("init", ""))
-                if (methodDate > version.number) {
-                    log.info "Run code for version > $methodDate"
-                    this."init$methodDate"()
-                } else {
-                    log.info "Skip code for $methodDate"
-                }
-            }
-
-            version.major = 0
-            version.minor = 0
-            version.patch = 0
-        }
         methods.findAll { it.startsWith("initv") }.each { method ->
 
             method = method.substring("initv".size())
@@ -111,7 +97,14 @@ class BootstrapOldVersionService {
             }
 
         }
-        Version.setCurrentVersion(Long.parseLong(grailsApplication.metadata.'app.versionDate'), grailsApplication.metadata.'app.version')
+        try {
+            Version.setCurrentVersion(grailsApplication.metadata.'app.version')
+        } catch(NumberFormatException ex) {
+            log.warn "Cannot parse version ${grailsApplication.metadata.'app.version'}, ignore version"
+            def forceVersion = Holders.config.cytomine.forceVersion
+            log.warn "Check forceVersion $forceVersion"
+            Version.setCurrentVersion(forceVersion)
+        }
     }
 
     def initv2_4_0() {
@@ -128,6 +121,36 @@ class BootstrapOldVersionService {
         //sql.executeUpdate("DROP TABLE sample_histogram;")
 
         bootstrapDataService.initImageFilters()
+
+        bootstrapUtilsService.dropSqlColumn("abstract_image", "resolution")
+        bootstrapUtilsService.dropSqlColumn("image_instance", "resolution")
+
+        /****** ATTACHED FILE ******/
+        if (!bootstrapUtilsService.checkSqlColumnExistence("attached_file", "key")) {
+            new Sql(dataSource).executeUpdate("ALTER TABLE attached_file ADD COLUMN key VARCHAR;")
+        }
+
+        log.info "ontology permission recalculation"
+        def projects = Project.findAllByDeletedIsNullAndOntologyIsNotNull()
+        short i = 0
+        SpringSecurityUtils.doWithAuth("superadmin", {
+            projects.each { project ->
+                log.info "project $project"
+                secUserService.listUsers(project, false, false).each { user ->
+                    permissionService.addPermission(project.ontology, user.username, BasePermission.READ)
+                }
+                secUserService.listAdmins(project, false).each { admin ->
+                    permissionService.addPermission(project.ontology, admin.username, BasePermission.ADMINISTRATION)
+                }
+                i++
+                log.info "$i/${projects.size()}"
+            }
+        })
+
+        new Sql(dataSource).executeUpdate("ALTER TABLE version DROP COLUMN IF EXISTS number;")
+
+        new Sql(dataSource).executeUpdate("ALTER TABLE project ADD COLUMN IF NOT EXISTS are_images_downloadable BOOLEAN DEFAULT FALSE;")
+        noSQLCollectionService.dropIndex("lastConnection", "date_1")
     }
 
     def initv2_2_1() {
@@ -266,13 +289,14 @@ class BootstrapOldVersionService {
         //TODO: use old ImageServerStorage and StorageAbstractImage
         //TODO: manage all old image servers.
         def server = ImageServer.first()
-        UploadedFile.executeUpdate("update UploadedFile uf set uf.imageServer = ? where uf.imageServer is null",
-                [server])
+        if (server) {
+            UploadedFile.executeUpdate("update UploadedFile uf set uf.imageServer = ? where uf.imageServer is null",
+                    [server])
 
-        log.info "Image server: Update base path in image_server with known base path"
-        ImageServer.executeUpdate("update ImageServer i set i.basePath = ? where i.basePath is null",
-                [grailsApplication.config.storage_path])
-
+            log.info "Image server: Update base path in image_server with known base path"
+            ImageServer.executeUpdate("update ImageServer i set i.basePath = ? where i.basePath is null",
+                    [grailsApplication.config.storage_path])
+        }
         log.info "Image server: Remove no more used columns"
         bootstrapUtilsService.dropSqlColumn("image_server", "service")
         bootstrapUtilsService.dropSqlColumn("image_server", "class_name")
@@ -292,7 +316,7 @@ class BootstrapOldVersionService {
 
 
         /****** ABSTRACT SLICE ******/
-        if (AbstractSlice.count() == 0) {
+        if (bootstrapUtilsService.checkSqlColumnExistence('uploaded_file', 'image_id') && AbstractSlice.count() == 0) {
             log.info "Migration of abstract slice"
 
             log.info "Abstract slice: Add (0,0,0) abstract slice for all abstract images"
@@ -314,13 +338,15 @@ class BootstrapOldVersionService {
                 ]
             }
 
-            def batchSize = 2000
-            def fields = ["id", "created", "version", "image_id", "uploaded_file_id", "mime_id", "channel", "z_stack", "time"]
-            def groups = values.collate(batchSize)
-            groups.eachWithIndex { def vals, int i ->
-                def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
-                sql.execute('INSERT INTO abstract_slice (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
-                log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+            if(values.size() > 0) {
+                def batchSize = 2000
+                def fields = ["id", "created", "version", "image_id", "uploaded_file_id", "mime_id", "channel", "z_stack", "time"]
+                def groups = values.collate(batchSize)
+                groups.eachWithIndex { def vals, int i ->
+                    def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
+                    sql.execute('INSERT INTO abstract_slice (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
+                    log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+                }
             }
         }
 
@@ -349,15 +375,18 @@ class BootstrapOldVersionService {
                 ]
             }
 
-            def batchSize = 2000
-            def fields = ["id", "created", "version", "base_slice_id", "image_id", "project_id"]
-            def groups = values.collate(batchSize)
-            groups.eachWithIndex { def vals, int i ->
-                def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
-                sql.execute('INSERT INTO slice_instance (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
-                log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+            if(values.size() > 0) {
+                def batchSize = 2000
+                def fields = ["id", "created", "version", "base_slice_id", "image_id", "project_id"]
+                def groups = values.collate(batchSize)
+                groups.eachWithIndex { def vals, int i ->
+                    def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")" }
+                    sql.execute('INSERT INTO slice_instance (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
+                    log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+                }
             }
         }
+
 
 
         /****** ABSTRACT IMAGE ******/
@@ -661,7 +690,7 @@ class BootstrapOldVersionService {
 
         /****** VIEWS ******/
         log.info "Regeneration of DB views"
-        sql.executeUpdate("DROP VIEW user_image;")
+        sql.executeUpdate("DROP VIEW IF EXISTS user_image;")
         tableService.initTable()
 
         sql.close()

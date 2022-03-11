@@ -78,10 +78,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
     @RestApiObjectField(description = "The image max zoom")
     Integer magnification
 
-    // TODO: Remove - replaced by physical size X and Y
-    @RestApiObjectField(description = "The image resolution (microm per pixel)")
-    Double resolution
-
     @RestApiObjectField(description = "The image bit depth (bits per channel)")
     // TODO: remove -> deprecated
     Integer bitDepth
@@ -135,16 +131,15 @@ class AbstractImage extends CytomineDomain implements Serializable {
         originalFilename(nullable: true, blank: false, unique: false)
         scanner(nullable: true)
         sample(nullable: true)
-        width(nullable: true)
-        height(nullable: true)
-        depth(nullable: true)
-        duration(nullable: true)
-        channels(nullable: true)
+        width(nullable: true, min: 1)
+        height(nullable: true, min: 1)
+        depth(nullable: true, min: 1)
+        duration(nullable: true, min: 1)
+        channels(nullable: true, min: 1)
         physicalSizeX(nullable: true)
         physicalSizeY(nullable: true)
         physicalSizeZ(nullable: true)
         fps(nullable: true)
-        resolution(nullable: true)
         magnification(nullable: true)
         bitDepth(nullable: true)
         colorspace(nullable: true)
@@ -173,8 +168,8 @@ class AbstractImage extends CytomineDomain implements Serializable {
 
         domain.uploadedFile = JSONUtils.getJSONAttrDomain(json, "uploadedFile", new UploadedFile(), true)
 
-        domain.height = JSONUtils.getJSONAttrInteger(json,'height',-1)
-        domain.width = JSONUtils.getJSONAttrInteger(json,'width',-1)
+        domain.height = JSONUtils.getJSONAttrInteger(json,'height',null)
+        domain.width = JSONUtils.getJSONAttrInteger(json,'width',null)
         domain.depth = JSONUtils.getJSONAttrInteger(json, "depth", 1)
         domain.duration = JSONUtils.getJSONAttrInteger(json, "duration", 1)
         domain.channels = JSONUtils.getJSONAttrInteger(json, "channels", 1)
@@ -187,7 +182,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
         domain.scanner = JSONUtils.getJSONAttrDomain(json,"scanner",new Instrument(),false)
         domain.sample = JSONUtils.getJSONAttrDomain(json,"sample",new Sample(),false)
         domain.magnification = JSONUtils.getJSONAttrInteger(json,'magnification',null)
-        domain.resolution = JSONUtils.getJSONAttrDouble(json,'resolution',null)
         domain.bitPerSample = JSONUtils.getJSONAttrInteger(json, 'bitPerSample', null)
         domain.samplePerPixel = JSONUtils.getJSONAttrInteger(json, 'samplePerPixel', null)
         domain.colorspace = JSONUtils.getJSONAttrStr(json, 'colorspace', false)
@@ -226,7 +220,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
         returnArray['tileSize'] = image?.tileSize
         returnArray['isVirtual'] = image?.isVirtual()
 
-        returnArray['resolution'] = image?.resolution
         returnArray['magnification'] = image?.magnification
         returnArray['bitPerSample'] = image?.bitPerSample
         returnArray['samplePerPixel'] = image?.samplePerPixel

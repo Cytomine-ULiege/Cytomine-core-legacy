@@ -55,7 +55,6 @@ class ImageInstanceUrlMappings {
             action = [GET:"listByImageGroup"]
         }
 
-
         "/api/imageinstance/$idImage/nested.$format"(controller: "restNestedImageInstance"){
             action = [POST:"add", GET : "listByImageInstance"]
         }

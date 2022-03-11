@@ -17,6 +17,7 @@ package be.cytomine
 */
 
 import be.cytomine.image.ImageInstance
+import be.cytomine.image.SliceInstance
 import be.cytomine.ontology.*
 import be.cytomine.processing.Job
 import be.cytomine.project.Project
@@ -26,6 +27,7 @@ import be.cytomine.security.UserJob
 import be.cytomine.test.BasicInstanceBuilder
 import be.cytomine.test.Infos
 import be.cytomine.test.http.AnnotationDomainAPI
+import be.cytomine.test.http.AnnotationTermAPI
 import be.cytomine.test.http.DomainAPI
 import be.cytomine.test.http.UserAnnotationAPI
 import com.vividsolutions.jts.io.WKTReader
@@ -72,7 +74,7 @@ class UserAnnotationListingTests {
         expectedProp = ['showBasic', 'showImage']
         result = UserAnnotationAPI.listByImage(dataSet.image.id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD,expectedProp)
         json = (JSON.parse(result.data))
-        checkForProperties(json.collection.get(0),['id','originalfilename'],['term','location'])
+        checkForProperties(json.collection.get(0),['id','originalFilename'],['term','location'])
 
         expectedProp = ['showWKT', 'hideWKT','hideBasic','hideMeta']
         result = UserAnnotationAPI.listByImage(dataSet.image.id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD,expectedProp)
@@ -128,6 +130,14 @@ class UserAnnotationListingTests {
          //generic way test
         checkUserAnnotationResultNumber("user=${dataSet.user.id}&multipleTerm=true&project=${dataSet.project.id}",1)
 
+        result = AnnotationTermAPI.deleteAnnotationTerm(at.userAnnotation.id,at.term.id,dataSet.user.id,Infos.SUPERADMINLOGIN,Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+
+        result = UserAnnotationAPI.listByProjectAndUsersSeveralTerm(dataSet.project.id,dataSet.user.id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert JSON.parse(result.data).collection instanceof JSONArray
+        assert JSON.parse(result.data).collection.size()==0
+        //generic way test
+        checkUserAnnotationResultNumber("user=${dataSet.user.id}&multipleTerm=true&project=${dataSet.project.id}",0)
     }
 
 
@@ -141,6 +151,16 @@ class UserAnnotationListingTests {
          //generic way test
         checkUserAnnotationResultNumber("user=${dataSet.user.id}&noTerm=true&project=${dataSet.project.id}",1)
 
+        result = AnnotationTermAPI.deleteAnnotationTerm(dataSet.annotations[0].id,dataSet.term.id,dataSet.user.id,Infos.SUPERADMINLOGIN,Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+
+        result = UserAnnotationAPI.listByProjectAndUsersWithoutTerm(dataSet.project.id,dataSet.user.id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert json.collection.size()==2
+        //generic way test
+        checkUserAnnotationResultNumber("user=${dataSet.user.id}&noTerm=true&project=${dataSet.project.id}",2)
     }
 
     void testListAnnotationSearchByProjectTerm() {
@@ -317,7 +337,7 @@ class UserAnnotationListingTests {
         //generic way test
         checkUserAnnotationResultNumber("bbox=${e.replace(" ","%20")}&image=${dataSet.image.id}&user=${dataSet.user.id}",3)
 
-        UserAnnotation annotation = BasicInstanceBuilder.getUserAnnotationNotExist(dataSet.image,e,dataSet.user,dataSet.term)
+        UserAnnotation annotation = BasicInstanceBuilder.getUserAnnotationNotExist(dataSet.slice,e,dataSet.user,dataSet.term)
 
         checkUserAnnotationResultNumber("bboxAnnotation=${annotation.id}&image=${dataSet.image.id}&user=${dataSet.user.id}",4)
 
@@ -799,16 +819,17 @@ class UserAnnotationListingTests {
     def createAnnotationSet() {
         Project project = BasicInstanceBuilder.getProjectNotExist(true)
         ImageInstance image = BasicInstanceBuilder.getImageInstanceNotExist(project, true)
+        SliceInstance slice = BasicInstanceBuilder.getSliceInstanceNotExist(image, true)
         User me = User.findByUsername(Infos.SUPERADMINLOGIN)
         Term term =  BasicInstanceBuilder.getTermNotExist(project.ontology,true)
 
-        UserAnnotation a1 =  BasicInstanceBuilder.getUserAnnotationNotExist(image, me, term)
-        UserAnnotation a2 =  BasicInstanceBuilder.getUserAnnotationNotExist(image, me, term)
-        UserAnnotation a3 =  BasicInstanceBuilder.getUserAnnotationNotExist(image, me, term)
+        UserAnnotation a1 =  BasicInstanceBuilder.getUserAnnotationNotExist(slice, me, term)
+        UserAnnotation a2 =  BasicInstanceBuilder.getUserAnnotationNotExist(slice, me, term)
+        UserAnnotation a3 =  BasicInstanceBuilder.getUserAnnotationNotExist(slice, me, term)
 
-        UserAnnotation a4 =  BasicInstanceBuilder.getUserAnnotationNotExist(image, me, null)
+        UserAnnotation a4 =  BasicInstanceBuilder.getUserAnnotationNotExist(slice, me, null)
 
-        return [project:project,image:image,user:me,term:term,annotations:[a1,a2,a3,a4]]
+        return [project:project,slice:slice,image:image,user:me,term:term,annotations:[a1,a2,a3,a4]]
     }
 
 }
