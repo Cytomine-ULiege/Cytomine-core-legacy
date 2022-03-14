@@ -107,28 +107,42 @@ class BootstrapOldVersionService {
         }
     }
 
-    def initv2_4_0() {
-        log.info "Migration to v2.4"
+    def initv3_0_0() {
+        log.info "Migration to v3.0.0"
         def sql = new Sql(dataSource)
+
+        log.info "Update image filter schema"
         sql.executeUpdate("UPDATE image_filter SET available = true WHERE available IS NULL;")
         bootstrapUtilsService.updateSqlColumnConstraint("image_filter", "available", "DROP NOT NULL")
-        // TODO remove base url column
-        sql.close()
-
-        // Delete forever histograms stored in database. This feature was experimental and is replaced by PIMS.
-        // However if we delete data from DB, it is no more possible to retrograde to IMS
-        // TODO: discuss about the right strategy.
-        //sql.executeUpdate("DROP TABLE sample_histogram;")
-
+        bootstrapUtilsService.dropSqlColumn("image_filter", "base_url")
         bootstrapDataService.initImageFilters()
 
+        // Delete forever histograms stored in database. This feature was experimental and is replaced by PIMS.
+        log.info "Remove histograms in database (discontinued experimental feature)"
+        sql.executeUpdate("DROP TABLE IF EXISTS sample_histogram;")
+
+        log.info "Update image resolution schema"
+        sql.executeUpdate("DROP VIEW IF EXISTS user_image;")
         bootstrapUtilsService.dropSqlColumn("abstract_image", "resolution")
         bootstrapUtilsService.dropSqlColumn("image_instance", "resolution")
+        tableService.initTable()
 
-        /****** ATTACHED FILE ******/
+        log.info "Update attached file schema"
         if (!bootstrapUtilsService.checkSqlColumnExistence("attached_file", "key")) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE attached_file ADD COLUMN key VARCHAR;")
+            bootstrapUtilsService.addSqlColumn("attached_file", "key", "VARCHAR")
         }
+
+        log.info "Update version schema"
+        bootstrapUtilsService.dropSqlColumn("version", "number")
+
+        log.info "Update project schema for downloadable images"
+        if (!bootstrapUtilsService.checkSqlColumnExistence("project", "are_images_downloadable")) {
+            bootstrapUtilsService.addSqlColumn("project", "are_images_downloadable", "BOOLEAN")
+        }
+        sql.executeUpdate("UPDATE project SET are_images_downloadable = TRUE WHERE are_images_downloadable IS NULL;")
+        bootstrapUtilsService.updateSqlColumnConstraint(
+                "project", "are_images_downloadable", "SET DEFAULT FALSE"
+        )
 
         log.info "ontology permission recalculation"
         def projects = Project.findAllByDeletedIsNullAndOntologyIsNotNull()
@@ -147,10 +161,9 @@ class BootstrapOldVersionService {
             }
         })
 
-        new Sql(dataSource).executeUpdate("ALTER TABLE version DROP COLUMN IF EXISTS number;")
-
-        new Sql(dataSource).executeUpdate("ALTER TABLE project ADD COLUMN IF NOT EXISTS are_images_downloadable BOOLEAN DEFAULT FALSE;")
+        log.info "Recompute last connections in database"
         noSQLCollectionService.dropIndex("lastConnection", "date_1")
+        sql.close()
     }
 
     def initv2_2_1() {
