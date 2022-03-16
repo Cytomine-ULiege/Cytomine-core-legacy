@@ -295,7 +295,7 @@ environments {
         grails.plugin.springsecurity.basic.realmName = "Cytomine log"
         grails.resources.adhoc.patterns = ['/images/*', '/css/*', '/js/*', '/plugins/*']
 
-        grails.adminPassword="admin"
+        grails.adminPassword="adminadmin"
         grails.ImageServerPrivateKey="ABC"
         grails.ImageServerPublicKey="DEF"
         grails.adminPrivateKey="GHI"
