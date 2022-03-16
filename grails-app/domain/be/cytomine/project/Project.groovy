@@ -133,7 +133,6 @@ class Project extends CytomineDomain implements Serializable {
         name(maxSize: 150, unique: true, blank: false)
         discipline(nullable: true)
         ontology(nullable: true)
-        areImagesDownloadable(nullable: true)
     }
 
     /**
