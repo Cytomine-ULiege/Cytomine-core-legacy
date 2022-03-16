@@ -238,12 +238,14 @@ class BootstrapOldVersionService {
                 values << [id: "nextval('hibernate_sequence')", version: 0, project_id: it.project_id, last_activity: "'${it.date}'"]
             }
 
-            def batchSize = 100
-            def fields = ["id", "version", "project_id", "last_activity"]
-            def groups = values.collate(batchSize)
-            groups.eachWithIndex { def vals, int i ->
-                def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
-                sql.execute('INSERT INTO project_last_activity (' + fields.join(",") +') VALUES ' + formatted.join(",") + " ON CONFLICT DO NOTHING;")
+            if (values.size() > 0) {
+                def batchSize = 100
+                def fields = ["id", "version", "project_id", "last_activity"]
+                def groups = values.collate(batchSize)
+                groups.eachWithIndex { def vals, int i ->
+                    def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
+                    sql.execute('INSERT INTO project_last_activity (' + fields.join(",") +') VALUES ' + formatted.join(",") + " ON CONFLICT DO NOTHING;")
+                }
             }
         }
 
