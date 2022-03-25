@@ -127,6 +127,25 @@ class BootstrapOldVersionService {
         bootstrapUtilsService.dropSqlColumn("image_instance", "resolution")
         tableService.initTable()
 
+        log.info "Update AbstractImage schema (for PIMS)"
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "extrinsic_channels")) {
+            // Discarded experimental feature (now computed on the fly
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "extrinsic_channels")
+        }
+
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "sample_per_pixel")) {
+            bootstrapUtilsService.renameSqlColumn("abstract_image", "sample_per_pixel", "samples")
+        }
+
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_per_sample")) {
+            bootstrapUtilsService.renameSqlColumn("abstract_image", "bit_per_sample", "bits")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
+        }
+        else if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_depth")) {
+            bootstrapUtilsService.renameSqlColumn("abstract_image", "bit_depth", "bits")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_per_sample")
+        }
+
         log.info "Update attached file schema"
         if (!bootstrapUtilsService.checkSqlColumnExistence("attached_file", "key")) {
             bootstrapUtilsService.addSqlColumn("attached_file", "key", "VARCHAR")

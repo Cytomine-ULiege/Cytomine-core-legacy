@@ -100,8 +100,8 @@ class ImageInstance extends CytomineDomain implements Serializable {
             @RestApiObjectField(apiFieldName = "depth", description = "The N-dimensional image depth, in z-slices (Z)", allowedType = "int", useForCreation = false, mandatory = false, defaultValue = "1"),
             @RestApiObjectField(apiFieldName = "duration", description = "The N-dimensional image duration, in frames (T)", allowedType = "int", useForCreation = false, mandatory = false, defaultValue = "1"),
             @RestApiObjectField(apiFieldName = "channels", description = "The N-dimensional image channels (C)", allowedType = "int", useForCreation = false, mandatory = false, defaultValue = "1"),
-            @RestApiObjectField(apiFieldName = "bitPerSample", description = "The number of bits per sample (color)", allowedType = "int", useForCreation = false, mandatory = false),
-            @RestApiObjectField(apiFieldName = "samplePerPixel", description = "The number of samples (colors) per pixel", allowedType = "int", useForCreation = false, mandatory = false),
+            @RestApiObjectField(apiFieldName = "bits", description = "The number of bits per sample (color)", allowedType = "int", useForCreation = false, mandatory = false),
+            @RestApiObjectField(apiFieldName = "samples", description = "The number of samples per pixel", allowedType = "int", useForCreation = false, mandatory = false),
             @RestApiObjectField(apiFieldName = "colorspace", description = "The image colorspace", allowedType = "string", useForCreation = false, mandatory = false),
             @RestApiObjectField(apiFieldName = "preview", description = "URL to get image preview", allowedType = "string", useForCreation = false),
     ])
@@ -209,7 +209,7 @@ class ImageInstance extends CytomineDomain implements Serializable {
         returnArray['depth'] = image?.baseImage?.depth // /!!\ Breaking API : image?.baseImage?.getZoomLevels()?.max
         returnArray['duration'] = image?.baseImage?.duration
         returnArray['channels'] = image?.baseImage?.channels
-        returnArray['extrinsicChannels'] = image?.baseImage?.extrinsicChannels
+        returnArray['apparentChannels'] = image?.baseImage?.apparentChannels
 
         returnArray['physicalSizeX'] = image?.physicalSizeX
         returnArray['physicalSizeY'] = image?.physicalSizeY
@@ -221,8 +221,8 @@ class ImageInstance extends CytomineDomain implements Serializable {
         returnArray['isVirtual'] = image?.baseImage?.isVirtual()
 
         returnArray['magnification'] = image?.magnification
-        returnArray['bitPerSample'] = image?.baseImage?.bitPerSample
-        returnArray['samplePerPixel'] = image?.baseImage?.samplePerPixel
+        returnArray['bits'] = image?.baseImage?.bits
+        returnArray['samples'] = image?.baseImage?.samples
         returnArray['colorspace'] = image?.baseImage?.colorspace
 
         returnArray['reviewStart'] =  image?.reviewStart?.time?.toString()

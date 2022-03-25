@@ -41,7 +41,7 @@ class ExtractImageMetadataJob {
 //                    ne("uf.contentType", "application/zip")
 //                    ne("uf.contentType", "CZI")
 //                    or {
-//                        isNull("bitPerSample")
+//                        isNull("bits")
 //                        isNull("width")
 //                        eq("width", -1)
 //                        ne("channels", 1)
