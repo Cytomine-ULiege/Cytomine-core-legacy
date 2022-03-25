@@ -139,16 +139,19 @@ class BootstrapOldVersionService {
         }
 
         if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "sample_per_pixel")) {
-            bootstrapUtilsService.renameSqlColumn("abstract_image", "sample_per_pixel", "samples")
+            sql.executeUpdate("UPDATE abstract_image SET samples = sample_per_pixel;")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "sample_per_pixel")
         }
 
         if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_per_sample")) {
-            bootstrapUtilsService.renameSqlColumn("abstract_image", "bit_per_sample", "bits")
+            sql.executeUpdate("UPDATE abstract_image SET bits = bit_per_sample;")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_per_sample")
             bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
         }
         else if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_depth")) {
-            bootstrapUtilsService.renameSqlColumn("abstract_image", "bit_depth", "bits")
+            sql.executeUpdate("UPDATE abstract_image SET bits = bit_depth;")
             bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_per_sample")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
         }
 
         sql.close()
