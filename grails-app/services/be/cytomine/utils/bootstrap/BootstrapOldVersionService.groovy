@@ -117,17 +117,41 @@ class BootstrapOldVersionService {
     def initv2_4_0() {
         log.info "Migration to v2.4"
         def sql = new Sql(dataSource)
+
+        log.info "Update image filter schema"
         sql.executeUpdate("UPDATE image_filter SET available = true WHERE available IS NULL;")
         bootstrapUtilsService.updateSqlColumnConstraint("image_filter", "available", "DROP NOT NULL")
-        // TODO remove base url column
-        sql.close()
 
+        if (bootstrapUtilsService.checkSqlColumnExistence("image_filter", "base_url")) {
+            bootstrapUtilsService.dropSqlColumn("image_filter", "base_url")
+        }
+        bootstrapDataService.initImageFilters()
+
+        log.info "Update histogram schema (discarded experimental feature)"
         // Delete forever histograms stored in database. This feature was experimental and is replaced by PIMS.
         // However if we delete data from DB, it is no more possible to retrograde to IMS
-        // TODO: discuss about the right strategy.
-        //sql.executeUpdate("DROP TABLE sample_histogram;")
+        sql.executeUpdate("DROP TABLE IF EXISTS sample_histogram;")
 
-        bootstrapDataService.initImageFilters()
+        log.info "Update AbstractImage schema (for PIMS)"
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "extrinsic_channels")) {
+            // Discarded experimental feature (now computed on the fly
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "extrinsic_channels")
+        }
+
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "sample_per_pixel")) {
+            bootstrapUtilsService.renameSqlColumn("abstract_image", "sample_per_pixel", "samples")
+        }
+
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_per_sample")) {
+            bootstrapUtilsService.renameSqlColumn("abstract_image", "bit_per_sample", "bits")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
+        }
+        else if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_depth")) {
+            bootstrapUtilsService.renameSqlColumn("abstract_image", "bit_depth", "bits")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_per_sample")
+        }
+
+        sql.close()
     }
 
     def initv2_2_1() {

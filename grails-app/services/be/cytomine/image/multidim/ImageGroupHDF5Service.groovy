@@ -119,7 +119,7 @@ class ImageGroupHDF5Service  extends  ModelService{
         }
 
         imagesSequenceList.each {
-            maxBits = Math.max(maxBits, it.image.baseImage.bitDepth ?: 8)
+            maxBits = Math.max(maxBits, it.image.baseImage.bits ?: 8)
         }
 
         def body = [user: currentUser.id, files: imagesFilenames, dest: destination, id: id,
