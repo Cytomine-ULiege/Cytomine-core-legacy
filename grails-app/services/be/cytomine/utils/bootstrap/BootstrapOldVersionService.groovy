@@ -134,23 +134,12 @@ class BootstrapOldVersionService {
 
         log.info "Update AbstractImage schema (for PIMS)"
         if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "extrinsic_channels")) {
-            // Discarded experimental feature (now computed on the fly
+            // Discarded experimental feature (now computed on the fly)
             bootstrapUtilsService.dropSqlColumn("abstract_image", "extrinsic_channels")
         }
 
-        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "sample_per_pixel")) {
-            sql.executeUpdate("UPDATE abstract_image SET samples = sample_per_pixel;")
-            bootstrapUtilsService.dropSqlColumn("abstract_image", "sample_per_pixel")
-        }
-
-        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_per_sample")) {
-            sql.executeUpdate("UPDATE abstract_image SET bits = bit_per_sample;")
-            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_per_sample")
-            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
-        }
-        else if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_depth")) {
-            sql.executeUpdate("UPDATE abstract_image SET bits = bit_depth;")
-            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_per_sample")
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_depth")) {
+            sql.executeUpdate("UPDATE abstract_image SET bit_per_sample = bit_depth;")
             bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
         }
 
