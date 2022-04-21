@@ -134,7 +134,9 @@ class ImageServerService extends ModelService {
         def params = [n_bins: nBins]
         def response = makeRequest(uri, server, params, "json", "GET")
 
-        return response?.items?.collect { it -> StringUtils.keysToCamelCase(it) }
+        return response?.items?.collect { it ->
+            renameChannelHistogramKeys(StringUtils.keysToCamelCase(it))
+        }
     }
 
     def channelHistogramBounds(ImageInstance image) {
@@ -146,7 +148,9 @@ class ImageServerService extends ModelService {
         def uri = "/image/${path}/histogram/per-channels/bounds"
         def response = makeRequest(uri, server, [:], "json", "GET")
 
-        return response?.items?.collect { it -> StringUtils.keysToCamelCase(it) }
+        return response?.items?.collect { it ->
+            renameChannelHistogramKeys(StringUtils.keysToCamelCase(it))
+        }
     }
 
     def planeHistograms(SliceInstance slice, int nBins = 256, boolean allChannels = true) {
@@ -161,7 +165,9 @@ class ImageServerService extends ModelService {
             params << [channels: slice.channel]
         }
         def response = makeRequest(uri, server, params, "json", "GET")
-        return response?.items?.collect { it -> StringUtils.keysToCamelCase(it) }
+        return response?.items?.collect { it ->
+            renameChannelHistogramKeys(StringUtils.keysToCamelCase(it))
+        }
     }
 
     def planeHistogramBounds(SliceInstance slice, boolean allChannels = true) {
@@ -176,7 +182,9 @@ class ImageServerService extends ModelService {
             params << [channels: slice.channel]
         }
         def response = makeRequest(uri, server, params, "json", "GET")
-        return response?.items?.collect { it -> StringUtils.keysToCamelCase(it) }
+        return response?.items?.collect { it ->
+            renameChannelHistogramKeys(StringUtils.keysToCamelCase(it))
+        }
     }
 
     //TODO
@@ -780,5 +788,14 @@ class ImageServerService extends ModelService {
             return colormap.substring(1)
         }
         return '!' + colormap
+    }
+
+    private static Map renameChannelHistogramKeys(Map hist) {
+        def channel = hist['concreteChannel']
+        def apparentChannel = hist['channel']
+        hist['channel'] = channel
+        hist['apparentChannel'] = apparentChannel
+        hist.remove('concreteChannel')
+        return hist
     }
 }
