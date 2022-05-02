@@ -61,10 +61,10 @@ class AbstractImage extends CytomineDomain implements Serializable {
     // TODO: in a new API, should be renamed
 
     @RestApiObjectField(description = "The number of samples per pixel")
-    Integer samples // [PIMS]
+    Integer samplePerPixel
 
     @RestApiObjectField(description = "The number of bits used to encode a sample")
-    Integer bits // [PIMS]
+    Integer bitPerSample
 
     @RestApiObjectField(description = "Physical size of a pixel along X axis", mandatory = false)
     Double physicalSizeX
@@ -134,10 +134,10 @@ class AbstractImage extends CytomineDomain implements Serializable {
         physicalSizeZ(nullable: true)
         fps(nullable: true)
         magnification(nullable: true)
-        bits(nullable: true)
+        bitPerSample(nullable: true)
         colorspace(nullable: true)
         user(nullable: true)
-        samples(nullable: true)
+        samplePerPixel(nullable: true)
         extractedMetadata(nullable: true)
         tileSize(nullable: true)
     }
@@ -164,8 +164,8 @@ class AbstractImage extends CytomineDomain implements Serializable {
         domain.depth = JSONUtils.getJSONAttrInteger(json, "depth", 1)
         domain.duration = JSONUtils.getJSONAttrInteger(json, "duration", 1)
         domain.channels = JSONUtils.getJSONAttrInteger(json, "channels", 1)
-        domain.samples = JSONUtils.getJSONAttrInteger(json, 'samples', 1)
-        domain.bits = JSONUtils.getJSONAttrInteger(json, 'bits', 8)
+        domain.samplePerPixel = JSONUtils.getJSONAttrInteger(json, 'samplePerPixel', 1)
+        domain.bitPerSample = JSONUtils.getJSONAttrInteger(json, 'bitPerSample', 8)
 
         domain.physicalSizeX = JSONUtils.getJSONAttrDouble(json, "physicalSizeX", null)
         domain.physicalSizeY = JSONUtils.getJSONAttrDouble(json, "physicalSizeY", null)
@@ -213,8 +213,8 @@ class AbstractImage extends CytomineDomain implements Serializable {
         returnArray['isVirtual'] = image?.isVirtual()
 
         returnArray['magnification'] = image?.magnification
-        returnArray['bits'] = image?.bits
-        returnArray['samples'] = image?.samples
+        returnArray['bitPerSample'] = image?.bitPerSample
+        returnArray['samplePerPixel'] = image?.samplePerPixel
         returnArray['colorspace'] = image?.colorspace
         returnArray['thumb'] = UrlApi.getAbstractImageThumbUrlWithMaxSize(image ? (long)image?.id : null, 512)
         returnArray['preview'] = UrlApi.getAbstractImageThumbUrlWithMaxSize(image ? (long)image?.id : null, 1024)
@@ -223,7 +223,7 @@ class AbstractImage extends CytomineDomain implements Serializable {
     }
 
     def getApparentChannels() {
-        return channels * samples
+        return channels * samplePerPixel
     }
 
     def getPath() {

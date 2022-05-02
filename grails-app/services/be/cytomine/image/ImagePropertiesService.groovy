@@ -72,7 +72,7 @@ class ImagePropertiesService implements Serializable {
             image.depth = properties?.image?.depth
             image.duration = properties?.image?.duration
             image.channels = properties?.image?.n_concrete_channels
-            image.samples = properties?.image?.n_samples
+            image.samplePerPixel = properties?.image?.n_samples
 
             image.physicalSizeX = properties?.image?.physical_size_x
             image.physicalSizeY = properties?.image?.physical_size_y
@@ -80,21 +80,21 @@ class ImagePropertiesService implements Serializable {
             image.fps = properties?.image?.frame_rate
             image.magnification = properties?.instrument?.objective?.nominal_magnification
 
-            image.bits = properties?.image?.bits ?: 8
+            image.bitPerSample = properties?.image?.bits ?: 8
             image.tileSize = 256 // [PIMS] At this stage, we only support normalized-tiles.
 
             image.extractedMetadata = new Date()
             image.save(flush: true, failOnError: true)
 
             if (deep) {
-                for (int i = 0; i < image.apparentChannels; i += image.samples) {
+                for (int i = 0; i < image.apparentChannels; i += image.samplePerPixel) {
                     def channel = properties?.channels[i]
-                    int index = Math.floorDiv(channel.index as Integer, image.samples)
+                    int index = Math.floorDiv(channel.index as Integer, image.samplePerPixel)
                     String name = channel.suggested_name as String
                     String color = channel.color as String
-                    if (image.samples != 1) {
+                    if (image.samplePerPixel != 1) {
                         color = null
-                        name = (0..<image.samples).collect { s ->
+                        name = (0..<image.samplePerPixel).collect { s ->
                             return properties?.channels[i+s].suggested_name as String
                         }.unique().join('|')
                     }
