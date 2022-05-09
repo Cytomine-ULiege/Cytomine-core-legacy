@@ -60,8 +60,8 @@ class AbstractImage extends CytomineDomain implements Serializable {
     Integer channels // [PIMS] Concrete number of channels (RGB image = 1 concrete channel / 3 samples)
     // TODO: in a new API, should be renamed
 
-    @RestApiObjectField(description = "The number of samples per pixel")
-    Integer samplePerPixel
+    @RestApiObjectField(description = "The number of samples per pixel", defaultValue = "8")
+    Integer samplePerPixel = 8
 
     @RestApiObjectField(description = "The number of bits used to encode a sample")
     Integer bitPerSample
