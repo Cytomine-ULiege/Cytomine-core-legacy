@@ -187,6 +187,62 @@ class ImageServerService extends ModelService {
         }
     }
 
+    //TODO
+    def makeHDF5(def imageId, def companionFileId, def uploadedFileId) {
+        def server = hmsInternalUrl()
+        def parameters = [:]
+        parameters.image= imageId
+        parameters.uploadedFile = uploadedFileId
+        parameters.companionFile = companionFileId
+        parameters.core = UrlApi.serverUrl()
+        return makeRequest("/hdf5.json", server, parameters, "json", "POST", [:], true)
+    }
+
+    //TODO
+    def profile(CompanionFile profileCf, AnnotationDomain annotation, def params) {
+        profile(profileCf, annotation.location, params)
+    }
+
+    //TODO
+    def profile(CompanionFile profile, Geometry geometry, def params) {
+        def (server, parameters) = hmsParametersFromCompanionFile(profile)
+        parameters.location = geometry.toString()
+        parameters.minSlice = params.minSlice
+        parameters.maxSlice = params.maxSlice
+        return makeRequest("/profile.json", server, parameters, "json", null, [:], true)
+    }
+
+    //TODO
+    def profileProjections(CompanionFile profile, AnnotationDomain annotation, def params) {
+        profileProjections(profile, annotation.location, params)
+    }
+
+    //TODO
+    def profileProjections(CompanionFile profile, Geometry geometry, def params) {
+        def (server, parameters) = hmsParametersFromCompanionFile(profile)
+        parameters.location = geometry.toString()
+        parameters.minSlice = params.minSlice
+        parameters.maxSlice = params.maxSlice
+        parameters.axis = params.axis
+        parameters.dimension = params.dimension
+        return makeRequest("/profile/projections.json", server, parameters, "json", null, [:], true)
+    }
+
+    //TODO
+    def profileImageProjection(CompanionFile profile, AnnotationDomain annotation, def params) {
+        profileImageProjection(profile, annotation.location, params)
+    }
+
+    //TODO
+    def profileImageProjection(CompanionFile profile, Geometry geometry, def params) {
+        def (server, parameters) = hmsParametersFromCompanionFile(profile)
+        def format = checkFormat(params.format, ['jpg', 'png'])
+        parameters.location = geometry.toString()
+        parameters.minSlice = params.minSlice
+        parameters.maxSlice = params.maxSlice
+        return makeRequest("/profile/${params.projection}-projection.$format", server, parameters, format, null, [:], true)
+    }
+
     def associated(ImageInstance image) {
         associated(image.baseImage)
     }
@@ -582,7 +638,9 @@ class ImageServerService extends ModelService {
         }
 
         def server = hmsInternalUrl()
-        def parameters = [fif: cf.path]
+        def parameters = [
+                fif: "${Holders.config.storage_path}/${cf.path}"
+        ]
         return [server, parameters]
     }
 
@@ -605,7 +663,7 @@ class ImageServerService extends ModelService {
     }
 
     private static def makeRequest(def path, def server, def parameters,
-                                   def format, def httpMethod=null, def customHeaders=[:]) {
+                                   def format, def httpMethod=null, def customHeaders=[:], def hms= false) {
         def final GET_URL_MAX_LENGTH = 512
         parameters = filterParameters(parameters)
         def url = makeGetUrl(path, server, parameters)
@@ -639,11 +697,16 @@ class ImageServerService extends ModelService {
             parserRegistry.putAt("image/webp", parserRegistry.getDefaultParser())
         }
 
+        def reqContentType = ContentType.JSON
+        if (hms) {
+            reqContentType = ContentType.URLENC
+        }
+
         if ((url.size() < GET_URL_MAX_LENGTH && httpMethod == null) || httpMethod == "GET") {
             http.request(Method.GET, responseContentType) {
                 uri.path = path
                 uri.query = parameters
-                requestContentType = ContentType.JSON
+                requestContentType = reqContentType
                 headers = customHeaders
 
                 response.'200' = okClosure
@@ -657,8 +720,8 @@ class ImageServerService extends ModelService {
         else {
             http.request(Method.POST, responseContentType) {
                 uri.path = path
-                requestContentType = ContentType.JSON
-                body = JsonOutput.toJson(parameters)
+                requestContentType = reqContentType
+                body = (hms) ? parameters : JsonOutput.toJson(parameters)
                 headers = customHeaders
 
                 response.'200' = okClosure

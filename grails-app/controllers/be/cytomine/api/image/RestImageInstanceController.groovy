@@ -19,7 +19,10 @@ package be.cytomine.api.image
 import be.cytomine.Exception.CytomineException
 import be.cytomine.Exception.ForbiddenException
 import be.cytomine.Exception.InvalidRequestException
+import be.cytomine.Exception.ObjectNotFoundException
+import be.cytomine.Exception.WrongArgumentException
 import be.cytomine.api.RestController
+import be.cytomine.image.CompanionFile
 import be.cytomine.image.ImageInstance
 import be.cytomine.image.SliceInstance
 import be.cytomine.ontology.UserAnnotation
@@ -372,6 +375,27 @@ class RestImageInstanceController extends RestController {
     def window() {
         ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
         if (imageInstance) {
+            if (params.projection in ['min', 'max', 'average'] ) {
+                if (!imageInstance.baseImage.hasProfile()) {
+                    throw new ObjectNotFoundException("No profile for abstract image ${imageInstance.baseImage}")
+                }
+
+                CompanionFile cf = CompanionFile.findByImageAndType(imageInstance.baseImage, "HDF5")
+
+                def x = params.int('x')
+                def y = params.int('y')
+                def w = params.int('w')
+                def h = params.int('h')
+
+                Geometry roiGeometry = GeometryUtils.createBoundingBox(
+                        x,                                      //minX
+                        x + w,                                  //maxX
+                        imageInstance.baseImage.getHeight() - (y + h),    //minX
+                        imageInstance.baseImage.getHeight() - y           //maxY
+                )
+
+                responseImage(imageServerService.profileImageProjection(cf, roiGeometry, params))
+            }
 
             def annotationType = imageServerService.checkType(params)
             if (annotationType != 'crop') {
@@ -529,6 +553,32 @@ class RestImageInstanceController extends RestController {
         bounds.put("mimeType", [list : abstractImages.collect{it?.uploadedFile?.contentType}.unique()])
 
         responseSuccess(bounds)
+    }
+
+    def profile() {
+        try {
+            ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+            if (imageInstance) {
+                if (!imageInstance.baseImage.hasProfile()) {
+                    throw new ObjectNotFoundException("No profile for abstract image ${imageInstance.baseImage}")
+                }
+
+                CompanionFile cf = CompanionFile.findByImageAndType(imageInstance.baseImage, "HDF5")
+
+                try {
+                    Geometry geometry = new WKTReader().read(params.geometry)
+                    responseSuccess(imageServerService.profile(cf, geometry, params))
+                }
+                catch (com.vividsolutions.jts.io.ParseException ex) {
+                    throw new WrongArgumentException(ex.toString())
+                }
+            } else {
+                responseNotFound("Image", params.id)
+            }
+        }
+        catch (CytomineException e) {
+            responseError(e)
+        }
     }
 
 
