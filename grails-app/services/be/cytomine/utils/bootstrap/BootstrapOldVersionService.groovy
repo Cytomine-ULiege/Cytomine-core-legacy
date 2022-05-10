@@ -25,6 +25,7 @@ import be.cytomine.image.SliceInstance
 import be.cytomine.image.group.ImageGroup
 import be.cytomine.image.multidim.ImageGroupHDF5
 import be.cytomine.image.multidim.ImageSequence
+import be.cytomine.meta.AttachedFile
 import be.cytomine.middleware.ImageServer
 import be.cytomine.ontology.Track
 import be.cytomine.middleware.AmqpQueue
@@ -111,6 +112,20 @@ class BootstrapOldVersionService {
         sql.close()
 
         bootstrapDataService.initImageFilters()
+
+        log.info "Migrate attached files from DB to file system"
+        bootstrapUtilsService.updateSqlColumnConstraint("attached_file", "data", "DROP NOT NULL")
+        AttachedFile.findAllByDataIsNotNull().each { af ->
+            af.getFile().withOutputStream {
+                it.write(af.data)
+            }
+        }
+        sql = new Sql(dataSource)
+        sql.executeUpdate("UPDATE attached_file SET data = NULL;")
+        sql.close()
+
+        // For next version:
+        //bootstrapUtilsService.dropSqlColumn("attached_file", "data")
     }
 
     def initv3_2_0() {
