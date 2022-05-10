@@ -1,4 +1,4 @@
-package be.cytomine.image.multidim
+package be.cytomine.image.group
 
 /*
 * Copyright (c) 2009-2022. Authors: see NOTICE file.
@@ -34,7 +34,7 @@ import org.restapidoc.annotation.RestApiObjectField
 @RestApiObject(name = "Image group", description = "A group of image from the same source with different dimension")
 class ImageGroup extends CytomineDomain implements Serializable {
 
-    @RestApiObjectField(description = "The name of the project")
+    @RestApiObjectField(description = "The name of the image group")
     String name
 
     @RestApiObjectField(description = "The image group project")
@@ -61,7 +61,7 @@ class ImageGroup extends CytomineDomain implements Serializable {
      */
     void checkAlreadyExist() {
         ImageGroup.withNewSession {
-            ImageGroup imageAlreadyExist = ImageGroup.findByNameAndProject(name,project)
+            ImageGroup imageAlreadyExist = ImageGroup.findByNameAndProjectAndDeletedIsNull(name,project)
             if (imageAlreadyExist != null && (imageAlreadyExist.id != id)) {
                 throw new AlreadyExistException("ImageGroup with name=" + name + " and project=" + project + "  already exists")
             }
@@ -78,6 +78,7 @@ class ImageGroup extends CytomineDomain implements Serializable {
         domain.id = JSONUtils.getJSONAttrLong(json,'id',null)
         domain.created = JSONUtils.getJSONAttrDate(json, "created")
         domain.updated = JSONUtils.getJSONAttrDate(json, "updated")
+        domain.deleted = JSONUtils.getJSONAttrDate(json, "deleted")
         domain.project = JSONUtils.getJSONAttrDomain(json, "project", new Project(), true)
         domain.name = JSONUtils.getJSONAttrStr(json, "name");
         return domain;
@@ -92,11 +93,10 @@ class ImageGroup extends CytomineDomain implements Serializable {
         def returnArray = CytomineDomain.getDataFromDomain(domain)
         returnArray['name'] = domain?.name
         returnArray['project'] = domain?.project?.id
-        try {
-            returnArray['thumb'] = UrlApi.getImageGroupThumbUrlWithMaxSize(domain.id, 512)
-        } catch (Exception e) {
-            returnArray['thumb'] = 'NO THUMB:' + e.toString()
-        }
+        def images = domain?.imageInstances()
+        returnArray['imageInstances'] = images
+        returnArray['numberOfImages'] = images.size()
+//        returnArray['numberOfAnnotationLinks'] = 0
         return returnArray
     }
 
@@ -106,5 +106,23 @@ class ImageGroup extends CytomineDomain implements Serializable {
      */
     public CytomineDomain container() {
         return project.container();
+    }
+
+    def imageInstances() {
+        if (version == null) {
+            return []
+        }
+        def returnArray = []
+        ImageGroupImageInstance.findAllByGroupAndDeletedIsNull(this).each { igii ->
+            returnArray << [
+                    id: igii.image?.id,
+                    instanceFilename: igii.image?.blindInstanceFilename,
+                    thumb: UrlApi.getImageInstanceThumbUrlWithMaxSize(igii.image?.id, 512),
+                    width: igii.image?.baseImage?.width,
+                    height: igii.image?.baseImage?.height
+            ]
+        }
+        returnArray.sort({x, y -> x.instanceFilename?.toLowerCase() <=> y.instanceFilename?.toLowerCase()})
+        return returnArray
     }
 }

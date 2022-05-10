@@ -16,13 +16,8 @@ package be.cytomine.api.image.multidim
 * limitations under the License.
 */
 
-import be.cytomine.Exception.CytomineException
 import be.cytomine.Exception.ForbiddenException
 import be.cytomine.api.RestController
-import be.cytomine.image.ImageInstance
-import be.cytomine.image.multidim.ImageGroup
-import be.cytomine.image.multidim.ImageSequence
-import grails.converters.JSON
 import org.restapidoc.annotation.*
 import org.restapidoc.pojo.RestApiParamType
 

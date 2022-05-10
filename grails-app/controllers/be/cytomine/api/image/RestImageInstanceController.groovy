@@ -22,6 +22,7 @@ import be.cytomine.Exception.InvalidRequestException
 import be.cytomine.api.RestController
 import be.cytomine.image.ImageInstance
 import be.cytomine.image.SliceInstance
+import be.cytomine.image.group.ImageGroup
 import be.cytomine.ontology.UserAnnotation
 import be.cytomine.project.Project
 import be.cytomine.security.SecUser
@@ -56,6 +57,7 @@ class RestImageInstanceController extends RestController {
     def securityACLService
     def imageServerService
     def statsService
+    def imageGroupService
 
     @RestApiMethod(description="Get an image instance")
     @RestApiParams(params=[
@@ -88,6 +90,16 @@ class RestImageInstanceController extends RestController {
     ])
     def listLightByUser() {
         responseSuccess(imageInstanceService.listLight(cytomineService.currentUser))
+    }
+
+    def imageGroupImageInstanceService
+    def listByImageGroup() {
+        ImageGroup group = imageGroupService.read(params.long('imageGroup'))
+        if (group) {
+            responseSuccess(imageGroupImageInstanceService.list(group).collect {it.image})
+        } else {
+            responseNotFound("ImageInstance", "ImageGroup", params.imageGroup)
+        }
     }
 
     @RestApiMethod(description="Get the last opened image for the current user", listing = true)
@@ -127,7 +139,7 @@ class RestImageInstanceController extends RestController {
             if(params.withLastActivity) extended.put("withLastActivity",params.withLastActivity)
             def result
             if(extended.isEmpty()) {
-                result = imageInstanceService.list(project, sortColumn, sortDirection, searchParameters, params.long('max'), params.long('offset'), light)
+                result = imageInstanceService.list(project, sortColumn, sortDirection, searchParameters, params.long('max'), params.long('offset'), light, params.boolean('withImageGroup', false))
             } else {
                 result = imageInstanceService.listExtended(project, sortColumn, sortDirection, searchParameters, params.long('max'), params.long('offset'), extended)
             }

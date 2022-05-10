@@ -19,10 +19,6 @@ import be.cytomine.Exception.ForbiddenException
 */
 
 import be.cytomine.api.RestController
-import be.cytomine.image.multidim.ImageGroup
-import be.cytomine.image.multidim.ImageGroupHDF5
-import be.cytomine.image.multidim.ImageSequence
-import grails.converters.JSON
 import org.restapidoc.annotation.RestApi
 import org.restapidoc.annotation.RestApiMethod
 import org.restapidoc.annotation.RestApiParam

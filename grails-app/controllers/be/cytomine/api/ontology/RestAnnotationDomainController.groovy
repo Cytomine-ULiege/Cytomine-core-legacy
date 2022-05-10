@@ -113,6 +113,9 @@ class RestAnnotationDomainController extends RestController {
             @RestApiParam(name="showTrack", type="boolean", paramType = RestApiParamType.QUERY, description = "(Optional) If true, show the annotation track details. This may slow down the request."),
             @RestApiParam(name="hideTrack", type="boolean", paramType = RestApiParamType.QUERY, description = "(Optional) If true, hide the annotation track details. This may slow down the request."),
 
+            @RestApiParam(name="showImageGroup", type="boolean", paramType = RestApiParamType.QUERY, description = "(Optional) If true, show the image group. This may slow down the request."),
+            @RestApiParam(name="hideImageGroup", type="boolean", paramType = RestApiParamType.QUERY, description = "(Optional) If true, hide the image group. This may slow down the request."),
+
             @RestApiParam(name="project", type="long", paramType = RestApiParamType.QUERY, description = "(Optional) Get only annotation for this project id"),
 
             @RestApiParam(name="job", type="long", paramType = RestApiParamType.QUERY, description = "(Optional) Get only annotation for this job id"),

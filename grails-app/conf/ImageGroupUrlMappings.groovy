@@ -34,13 +34,9 @@ class ImageGroupUrlMappings {
             action = [GET:"listByProject"]
         }
 
-        "/api/imagegroup/$id/characteristics.$format"(controller: "restImageGroup"){
-            action = [GET:"characteristics"]
-        }
-
-        "/api/imagegroup/$id/thumb.$format"(controller: "restImageGroup"){
-            action = [GET:"thumb"]
-        }
+//        "/api/imagegroup/$id/thumb.$format"(controller: "restImageGroup"){
+//            action = [GET:"thumb"]
+//        }
 
         /* Image group Hdf5 special */
         /*"/api/imagegroupHDF5.$format"(controller: "restImageGroupHDF5"){

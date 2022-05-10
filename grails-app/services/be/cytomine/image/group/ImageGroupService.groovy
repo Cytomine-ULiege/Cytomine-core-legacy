@@ -1,4 +1,4 @@
-package be.cytomine.image.multidim
+package be.cytomine.image.group
 
 /*
 * Copyright (c) 2009-2022. Authors: see NOTICE file.
@@ -21,6 +21,7 @@ import be.cytomine.project.Project
 import be.cytomine.security.SecUser
 import be.cytomine.utils.ModelService
 import be.cytomine.utils.Task
+import grails.converters.JSON
 
 import static org.springframework.security.acls.domain.BasePermission.READ
 
@@ -29,32 +30,26 @@ class ImageGroupService extends ModelService {
     static transactional = true
 
     def cytomineService
-    def transactionService
-    def userAnnotationService
-    def algoAnnotationService
-    def dataSource
-    def reviewedAnnotationService
-    def imageSequenceService
+    def imageGroupImageInstanceService
     def securityACLService
     def abstractImageService
-    def imageGroupHDF5Service
-    def imageServerService
 
     def currentDomain() {
         return ImageGroup
     }
 
     def read(def id) {
-        def image = ImageGroup.read(id)
-        if(image) {
-            securityACLService.check(image.container(),READ)
+        def group = ImageGroup.read(id)
+        if(group) {
+            securityACLService.check(group.container(),READ)
+            checkDeleted(group)
         }
-        image
+        group
     }
 
     def list(Project project) {
         securityACLService.check(project,READ)
-        return ImageGroup.findAllByProject(project)
+        return ImageGroup.findAllByProjectAndDeletedIsNull(project)
     }
 
 
@@ -65,6 +60,7 @@ class ImageGroupService extends ModelService {
      */
     def add(def json) {
         securityACLService.check(json.project,Project,READ)
+        securityACLService.checkisNotReadOnly(json.project, Project)
         SecUser currentUser = cytomineService.getCurrentUser()
         json.user = currentUser.id
         synchronized (this.getClass()) {
@@ -99,54 +95,23 @@ class ImageGroupService extends ModelService {
     def delete(ImageGroup domain, Transaction transaction = null, Task task = null, boolean printMessage = true) {
         securityACLService.check(domain.container(),READ)
         SecUser currentUser = cytomineService.getCurrentUser()
-        Command c = new DeleteCommand(user: currentUser,transaction:transaction)
-        return executeCommand(c,domain,null)
+//        Command c = new DeleteCommand(user: currentUser,transaction:transaction)
+//        return executeCommand(c,domain,null)
+        //We don't delete domain, we juste change a flag
+        def jsonNewData = JSON.parse(domain.encodeAsJSON())
+        jsonNewData.deleted = new Date().time
+        Command c = new EditCommand(user: currentUser)
+        c.delete = true
+        return executeCommand(c,domain,jsonNewData)
     }
 
     def getStringParamsI18n(def domain) {
         return [domain.id,  domain.name, domain.project.name]
     }
 
-    def deleteDependentImageSequence(ImageGroup group, Transaction transaction, Task task = null) {
-        ImageSequence.findAllByImageGroup(group).each {
-            imageSequenceService.delete(it,transaction,null,false)
+    def deleteDependentImageGroupImageInstance(ImageGroup group, Transaction transaction, Task task = null) {
+        ImageGroupImageInstance.findAllByGroup(group).each {
+            imageGroupImageInstanceService.delete(it,transaction,null,false)
         }
-    }
-
-    def deleteDependentImageGroupHDF5(ImageGroup group, Transaction transaction, Task task = null) {
-        ImageGroupHDF5.findAllByGroup(group).each {
-            imageGroupHDF5Service.delete(it,transaction,null,false)
-        }
-    }
-
-    def characteristics(ImageGroup imageGroup){
-        def poss = ImageSequence.findAllByImageGroup(imageGroup)
-        def z = []
-        def t = []
-        def c = []
-        def s = []
-
-        poss.each {
-            z << it.zStack
-            t << it.time
-            c << it.channel
-            s << it.slice
-        }
-
-        z = z.unique().sort()
-        t = t.unique().sort()
-        c = c.unique().sort()
-        s = s.unique().sort()
-        return [slice:s,zStack:z,time:t,channel:c, imageGroup:imageGroup.id]
-
-    }
-
-    def thumb(Long id, int maxSize) {
-        ImageGroup imageGroup = ImageGroup.get(id)
-        def characteristics = characteristics(imageGroup)
-        def zMean = characteristics.zStack[(int) Math.floor(characteristics.zStack.size() / 2)]
-        def sequence = imageSequenceService.get(imageGroup, characteristics.channel[0], zMean, characteristics.slice[0], characteristics.time[0])
-
-        return imageServerService.thumb(sequence.image.baseImage, [maxSize:maxSize])
     }
 }
