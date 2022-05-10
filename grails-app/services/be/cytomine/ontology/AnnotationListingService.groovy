@@ -81,6 +81,7 @@ class AnnotationListingService extends ModelService {
         long lastAnnotationId = -1
         long lastTermId = -1
         long lastTrackId = -1
+        long lastGroupId = -1
 
         boolean first = true;
 
@@ -90,8 +91,11 @@ class AnnotationListingService extends ModelService {
 
         boolean termAsked = false
         boolean trackAsked = false
+        boolean groupAsked = false
+        def annotationLinksIds = []
 
-        def excludedColumns = ['annotationTerms', 'annotationTracks', 'userTerm', 'x', 'y']
+        def excludedColumns = ['annotationTerms', 'annotationTracks', 'userTerm', 'x', 'y',
+                               'annotationLinks', 'linkedAnnotations', 'linkedImages', 'linkedUpdated']
 
         def sql = new Sql(dataSource)
         log.debug request
@@ -106,6 +110,8 @@ class AnnotationListingService extends ModelService {
             if (it.id != lastAnnotationId) {
                 termAsked = false
                 trackAsked = false
+                groupAsked = false
+                annotationLinksIds = []
 
                 if(first) {
                     al.getAllPropertiesName().each { columnName ->
@@ -133,6 +139,14 @@ class AnnotationListingService extends ModelService {
                     trackAsked = true
                     item['track'] = (it?.track ? [it.track] : [])
                     item['annotationTrack'] = (it?.track ? [[id: it.annotationTracks, track: it.track]] : [])
+                }
+
+                if (al.columnToPrint.contains('group')) {
+                    groupAsked = true
+                    item['group'] = it?.group
+                    item['annotationLink'] = (it?.group ? [[id: it.annotationLinks, annotation: it.linkedAnnotations,
+                                                            image: it.linkedImages, updated: it.linkedUpdated]] : [])
+                    annotationLinksIds.add(it.annotationLinks)
                 }
 
                 if(al.columnToPrint.contains('gis')) {
@@ -175,6 +189,12 @@ class AnnotationListingService extends ModelService {
                     data.last().track.add(it.track)
                     data.last().annotationTrack.add([id: it.annotationTracks, track: it.track])
                 }
+
+                if (groupAsked && it.group && it.group == lastGroupId && !annotationLinksIds.contains(it.annotationLinks)) {
+                    annotationLinksIds.add(it.annotationLinks)
+                    data.last().annotationLink.add([id: it.annotationLinks, annotation: it.linkedAnnotations,
+                                                    image: it.linkedImages, updated: it.linkedUpdated])
+                }
             }
 
             if (termAsked) {
@@ -185,9 +205,19 @@ class AnnotationListingService extends ModelService {
                 lastTrackId = it.track
             }
 
+            if (groupAsked) {
+                lastGroupId = it.group
+            }
+
             lastAnnotationId = it.id
         }
         sql.close()
+
+        // Post ordering for group. Could be inefficient on large data arrays.
+        if (al.columnToPrint.contains('group')) {
+            data.sort({x, y -> x?.group <=> y?.group})
+        }
+
         data
     }
 

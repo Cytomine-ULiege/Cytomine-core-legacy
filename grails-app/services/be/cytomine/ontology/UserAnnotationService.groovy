@@ -75,6 +75,7 @@ class UserAnnotationService extends ModelService {
     def imageInstanceService
     def abstractImageService
     def sliceInstanceService
+    def annotationLinkService
 
     def currentDomain() {
         return UserAnnotation
@@ -349,6 +350,15 @@ class UserAnnotationService extends ModelService {
         result.data.annotation.annotationTrack = annotationTracks
         result.data.annotation.track = annotationTracks.collect { it -> it.track }
 
+        // Add annotation-group/link if any
+        def groupId = json.group
+        if (groupId) {
+            def annotationLinkResult = annotationLinkService.addAnnotationLink("be.cytomine.ontology.UserAnnotation",
+                    addedAnnotation.id, groupId, addedAnnotation.image.id, currentUser, transaction)
+            result.data.annotation.group = groupId
+            result.data.annotation.annotationLinks = annotationLinkResult?.data?.annotationlink // Only return created links but not all links !
+        }
+
         return result
     }
 
@@ -427,6 +437,10 @@ class UserAnnotationService extends ModelService {
     }
 
     def afterUpdate(def domain, def response) {
+        def sql = new Sql(dataSource)
+        sql.executeUpdate("UPDATE annotation_link SET updated = NOW() where annotation_ident = ${domain.id}")
+        sql.close()
+
         response.data['annotation'] = response.data.userannotation
         response.data.remove('userannotation')
     }
@@ -529,6 +543,12 @@ class UserAnnotationService extends ModelService {
     def deleteDependentAnnotationTrack(UserAnnotation ua, Transaction transaction, Task task = null) {
         AnnotationTrack.findAllByAnnotationIdent(ua.id).each {
             annotationTrackService.delete(it, transaction, task)
+        }
+    }
+
+    def deleteDependentAnnotationLink(UserAnnotation ua, Transaction transaction, Task task = null) {
+        AnnotationLink.findAllByAnnotationIdent(ua.id).each {
+            annotationLinkService.delete(it, transaction, task)
         }
     }
 }

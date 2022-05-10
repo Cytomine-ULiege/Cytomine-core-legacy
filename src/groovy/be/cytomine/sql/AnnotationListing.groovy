@@ -22,6 +22,7 @@ import be.cytomine.Exception.ObjectNotFoundException
 import be.cytomine.Exception.WrongArgumentException
 import be.cytomine.image.ImageInstance
 import be.cytomine.image.SliceInstance
+import be.cytomine.ontology.AnnotationGroup
 import be.cytomine.ontology.Term
 import be.cytomine.ontology.Track
 import be.cytomine.project.Project
@@ -62,6 +63,10 @@ abstract class AnnotationListing {
     def beforeSlice = null
     def afterSlice = null
     def sliceDimension = null
+
+    def annotationGroup = null
+    def annotationGroups = null
+    def hasAnnotationGroup = null
 
     def user = null
     def userForTermAlgo = null
@@ -226,6 +231,9 @@ abstract class AnnotationListing {
                         getTrackConst() +
                         getTracksConst() +
                         getBeforeOrAfterSliceConst() +
+
+                        getGroupConst() +
+                        getGroupsConst() +
 
                         getUsersForTermConst() +
 
@@ -535,6 +543,27 @@ abstract class AnnotationListing {
         }
     }
 
+    def getGroupConst() {
+        if (annotationGroup) {
+            if (!AnnotationGroup.read(annotationGroup)) {
+                throw new ObjectNotFoundException("Annotation group $annotationGroup does not exists !")
+            }
+            addIfMissingColumn('group')
+            return " AND al1.group_id = ${annotationGroup}\n"
+        } else {
+            return ""
+        }
+    }
+
+    def getGroupsConst() {
+        if (annotationGroups) {
+            addIfMissingColumn('group')
+            return " AND al1.group_id IN (${annotationGroups.join(',')})\n"
+        } else {
+            return ""
+        }
+    }
+
     def getTagConst() {
         if (tag && noTag) {
             return "AND (tda.tag_id = ${tag} OR tda.tag_id IS NULL)\n"
@@ -648,6 +677,7 @@ term = $term
 image = $image
 slice = $slice
 track = $track
+group = $annotationGroup
 suggestedTerm = $suggestedTerm
 userForTermAlgo = $userForTermAlgo
 users = $users
@@ -658,6 +688,7 @@ terms = $terms
 images = $images
 slices = $slices
 tracks = $tracks
+annotationGroups = $annotationGroups
 afterThan = $afterThan
 beforeThan = $beforeThan
 suggestedTerms = $suggestedTerms
@@ -733,6 +764,13 @@ class UserAnnotationListing extends AnnotationListing {
                 track: 'atr.track_id',
                 annotationTracks: 'atr.id',
         ],
+        group: [
+                group: 'al.group_id',
+                annotationLinks: 'al.id',
+                linkedAnnotations: 'al.annotation_ident',
+                linkedImages: 'al.image_id',
+                linkedUpdated: 'al.updated'
+        ],
         imageGroup: [
                 imageGroup: 'ig.group_id'
         ],
@@ -797,6 +835,11 @@ class UserAnnotationListing extends AnnotationListing {
 
         if (multipleTrack || noTrack || columnToPrint.contains('track')) {
             from += "LEFT OUTER JOIN (SELECT * FROM annotation_track WHERE deleted IS NULL) atr ON a.id = atr.annotation_ident "
+        }
+
+        if (annotationGroup || annotationGroups || hasAnnotationGroup || columnToPrint.contains('group')) {
+            from += "LEFT OUTER JOIN (SELECT * FROM annotation_link WHERE deleted IS NULL) al1 ON al1.annotation_ident = a.id "
+            from += "LEFT OUTER JOIN (SELECT * FROM annotation_link WHERE deleted IS NULL) al ON al.group_id = al1.group_id "
         }
 
         if (columnToPrint.contains('user')) {
@@ -902,6 +945,13 @@ class AlgoAnnotationListing extends AnnotationListing {
                 track: 'atr.track_id',
                 annotationTracks: 'atr.id'
         ],
+        group: [
+                group: 'al.group_id',
+                annotationLinks: 'al.id',
+                linkedAnnotations: 'al.annotation_ident',
+                linkedImages: 'al.image_id',
+                linkedUpdated: 'al.updated'
+        ],
         imageGroup: [
                 imageGroup: 'ig.group_id'
         ],
@@ -946,6 +996,11 @@ class AlgoAnnotationListing extends AnnotationListing {
 
         if (columnToPrint.contains('track')) {
             from += "LEFT OUTER JOIN (SELECT * FROM annotation_track WHERE deleted IS NULL) atr ON a.id = atr.annotation_ident "
+        }
+
+        if (annotationGroup || annotationGroups || hasAnnotationGroup || columnToPrint.contains('group')) {
+            from += "LEFT OUTER JOIN (SELECT * FROM annotation_link WHERE deleted IS NULL) al1 ON al1.annotation_ident = a.id "
+            from += "LEFT OUTER JOIN (SELECT * FROM annotation_link WHERE deleted IS NULL) al ON al.group_id = al1.group_id "
         }
 
         if (columnToPrint.contains('image') || tracks || track) {
@@ -1069,6 +1124,13 @@ class ReviewedAnnotationListing extends AnnotationListing {
                 annotationTerms: "0",
                 userTerm: 'a.user_id' //user who add the term, is the user that create reviewedannotation (a.user_id)
         ],
+        group: [
+                group: 'al.group_id',
+                annotationLinks: 'al.id',
+                linkedAnnotations: 'al.annotation_ident',
+                linkedImages: 'al.image_id',
+                linkedUpdated: 'al.updated'
+        ],
         imageGroup: [
                 imageGroup: 'ig.group_id'
         ],
@@ -1113,6 +1175,11 @@ class ReviewedAnnotationListing extends AnnotationListing {
         }
         else if (columnToPrint.contains('term')) {
             from = "$from LEFT OUTER JOIN reviewed_annotation_term at ON a.id = at.reviewed_annotation_terms_id "
+        }
+
+        if (annotationGroup || annotationGroups || hasAnnotationGroup || columnToPrint.contains('group')) {
+            from += "LEFT OUTER JOIN (SELECT * FROM annotation_link WHERE deleted IS NULL) al1 ON al1.annotation_ident = a.id "
+            from += "LEFT OUTER JOIN (SELECT * FROM annotation_link WHERE deleted IS NULL) al ON al.group_id = al1.group_id "
         }
 
         if (columnToPrint.contains('image')) {

@@ -381,6 +381,7 @@ cytomine.customUI.project = [
         "project-explore-annotation-creation-info":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
         "project-explore-annotation-tracks":["ADMIN_PROJECT":true, "CONTRIBUTOR_PROJECT":true],
         "project-explore-annotation-tags": ["ADMIN_PROJECT": true, "CONTRIBUTOR_PROJECT": true],
+        "project-explore-annotation-linked-annotations": ["ADMIN_PROJECT": true, "CONTRIBUTOR_PROJECT": true],
 
         //annotation tools
         "project-tools-main":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
@@ -408,6 +409,8 @@ cytomine.customUI.project = [
         "project-tools-screenshot":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
         "project-tools-copy-paste":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
         "project-tools-undo-redo":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-tools-link":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-tools-unlink": ["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
 
         //graphs
         "project-annotations-term-piegraph":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],

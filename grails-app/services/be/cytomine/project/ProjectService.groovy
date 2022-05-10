@@ -939,6 +939,12 @@ class ProjectService extends ModelService {
 //        }
 //    }
 //
+//    def deleteDependentAnnotationGroup(Project project, Transaction transaction, Task task = null) {
+//        AnnotationGroup.findAllByProject(project).each {
+//            annotationGroupService.delete(it,transaction,null,false)
+//        }
+//    }
+//
 //    def deleteDependentNestedImageInstance(Project project, Transaction transaction,Task task=null) {
 //        NestedImageInstance.findAllByProject(project).each {
 //            it.delete(flush: true)

@@ -363,4 +363,10 @@ class ReviewedAnnotationService extends ModelService {
         annotation.terms?.clear()
     }
 
+    def annotationLinkService
+    def deleteDependentAnnotationLink(ReviewedAnnotation ua, Transaction transaction, Task task = null) {
+        AnnotationLink.findAllByAnnotationIdent(ua.id).each {
+            annotationLinkService.delete(it, transaction, task)
+        }
+    }
 }
