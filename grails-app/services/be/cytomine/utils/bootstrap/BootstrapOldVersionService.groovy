@@ -104,31 +104,135 @@ class BootstrapOldVersionService {
         }
     }
 
+    def initv3_0_0() {
+        log.info "Migration to v3.0.0-ULIEGE"
 
-    def initv3_XXX_YYY() {
-        log.info "Migration to v3.XXXX"
+        migrationImageFilterAvailable()
+        migrationRemoveDBHistogram()
+        migrationPims()
+        migrationDropImageResolutionColumn()
+        migrationOntologyRightsRecomputation()
+        migrationProjectSettingDownloadableImage()
+        migrationLastConnectionFix()
+        migrationAttachedFileKeyColumn()
+    }
+
+    def initv2_2_1() {
+        migrationVariableTileSize()
+    }
+
+    def initv2_2_0() {
+        migrationAttachedFilesToFileSystem()
+    }
+
+    def migrationImageFilterAvailable() {
+        log.info "Update image filter schema"
         def sql = new Sql(dataSource)
         sql.executeUpdate("UPDATE image_filter SET available = true WHERE available IS NULL;")
         bootstrapUtilsService.updateSqlColumnConstraint("image_filter", "available", "DROP NOT NULL")
         sql.close()
-
         bootstrapDataService.initImageFilters()
+    }
 
+    def migrationRemoveDBHistogram() {
+        log.info "Update histogram schema (discarded experimental feature)"
+        def sql = new Sql(dataSource)
+        // Delete forever histograms stored in database. This feature was experimental and is replaced by PIMS.
+        // However if we delete data from DB, it is no more possible to retrograde to IMS
+        sql.executeUpdate("DROP TABLE IF EXISTS sample_histogram;")
+        sql.close()
+    }
+
+    def migrationPims() {
+        log.info "Update AbstractImage schema (for PIMS)"
+        def sql = new Sql(dataSource)
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "extrinsic_channels")) {
+            // Discarded experimental feature (now computed on the fly)
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "extrinsic_channels")
+        }
+
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_depth")) {
+            sql.executeUpdate("UPDATE abstract_image SET bit_per_sample = bit_depth;")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
+        }
+        sql.close()
+    }
+
+    def migrationDropImageResolutionColumn() {
+        if (!bootstrapUtilsService.checkSqlColumnExistence("image_instance", "physical_sizex") &&
+                bootstrapUtilsService.checkSqlColumnExistence("image_instance", "resolution")) {
+            bootstrapUtilsService.renameSqlColumn("image_instance", "resolution","physical_sizex")
+        }
+
+        bootstrapUtilsService.dropSqlColumn("abstract_image", "resolution")
+        bootstrapUtilsService.dropSqlColumn("image_instance", "resolution")
+    }
+
+    def migrationOntologyRightsRecomputation() {
+        log.info "ontology permission recalculation"
+        def projects = Project.findAllByDeletedIsNullAndOntologyIsNotNull()
+        short i = 0
+        SpringSecurityUtils.doWithAuth("superadmin", {
+            projects.each { project ->
+                log.info "project $project"
+                secUserService.listUsers(project, false, false).each { user ->
+                    permissionService.addPermission(project.ontology, user.username, BasePermission.READ)
+                }
+                secUserService.listAdmins(project, false).each { admin ->
+                    permissionService.addPermission(project.ontology, admin.username, BasePermission.ADMINISTRATION)
+                }
+                i++
+                log.info "$i/${projects.size()}"
+            }
+        })
+    }
+
+    def migrationProjectSettingDownloadableImage() {
+        def sql = new Sql(dataSource)
+        sql.executeUpdate("ALTER TABLE project ADD COLUMN IF NOT EXISTS are_images_downloadable BOOLEAN DEFAULT FALSE;")
+        sql.close()
+    }
+
+    def migrationLastConnectionFix() {
+        noSQLCollectionService.dropIndex("lastConnection", "date_1")
+    }
+
+    def migrationAttachedFileKeyColumn() {
+        if (!bootstrapUtilsService.checkSqlColumnExistence("attached_file", "key")) {
+            new Sql(dataSource).executeUpdate("ALTER TABLE attached_file ADD COLUMN key VARCHAR;")
+        }
+    }
+
+    def migrationVariableTileSize() {
+        def sql = new Sql(dataSource)
+        sql.executeUpdate("UPDATE abstract_image SET tile_size = 256 WHERE tile_size IS NULL;")
+        bootstrapUtilsService.updateSqlColumnConstraint("abstract_image", "tile_size", "SET DEFAULT 256")
+        sql.close()
+    }
+
+    def migrationAttachedFilesToFileSystem() {
         log.info "Migrate attached files from DB to file system"
         bootstrapUtilsService.updateSqlColumnConstraint("attached_file", "data", "DROP NOT NULL")
-        AttachedFile.findAllByDataIsNotNull().each { af ->
+
+        // We need to fetch attached files one by one to avoid OOM error as all attached files content would be retrieved
+        // the database in a single request !
+        AttachedFile af = AttachedFile.findByDataIsNotNull()
+        while (af != null) {
             af.getFile().withOutputStream {
                 it.write(af.data)
             }
+            af.data = null
+            af.save()
+            af = AttachedFile.findByDataIsNotNull()
         }
-        sql = new Sql(dataSource)
-        sql.executeUpdate("UPDATE attached_file SET data = NULL;")
-        sql.close()
 
         // For next version:
         //bootstrapUtilsService.dropSqlColumn("attached_file", "data")
+    }
 
+    def migrationProjectLastActivityInit() {
         if (ProjectLastActivity.count() == 0) {
+            def sql = new Sql(dataSource)
             log.info "Projects: Populate project last activity table"
             def values = []
             sql.eachRow("SELECT project_id, MAX(created) AS date FROM command_history WHERE project_id IS NOT NULL GROUP BY project_id") {
@@ -147,8 +251,8 @@ class BootstrapOldVersionService {
         }
     }
 
-    def initv3_2_0() {
-        log.info "Migration to V3.2.0"
+    def initv2_0_0() {
+        log.info "Migration to V2.0.0"
         def sql = new Sql(dataSource)
 
         /****** USERS ******/
@@ -643,133 +747,5 @@ class BootstrapOldVersionService {
         tableService.initTable()
 
         sql.close()
-    }
-
-
-    void initv3_0_2() {
-        log.info "3.0.2"
-        log.info "ontology permission recalculation"
-        def projects = Project.findAllByDeletedIsNullAndOntologyIsNotNull()
-        short i = 0
-        SpringSecurityUtils.doWithAuth("superadmin", {
-            projects.each { project ->
-                log.info "project $project"
-                secUserService.listUsers(project, false, false).each { user ->
-                    permissionService.addPermission(project.ontology, user.username, BasePermission.READ)
-                }
-                secUserService.listAdmins(project, false).each { admin ->
-                    permissionService.addPermission(project.ontology, admin.username, BasePermission.ADMINISTRATION)
-                }
-                i++
-                log.info "$i/${projects.size()}"
-            }
-        })
-    }
-
-
-    void initv3_0_0() {
-        log.info "3.0.0"
-        new Sql(dataSource).executeUpdate("ALTER TABLE version DROP COLUMN IF EXISTS number;")
-
-        boolean exists = new Sql(dataSource).rows("SELECT COLUMN_NAME " +
-                "FROM INFORMATION_SCHEMA.COLUMNS " +
-                "WHERE TABLE_NAME = 'image_filter' and COLUMN_NAME = 'processing_server_id';").size() == 1
-        if (exists) {
-            new Sql(dataSource).executeUpdate("UPDATE image_filter SET processing_server_id = NULL;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE image_filter DROP COLUMN IF EXISTS processing_server_id;")
-        }
-        def imagingServer = bootstrapUtilsService.createNewImagingServer()
-        ImageFilter.findAll().each {
-            it.imagingServer = imagingServer
-            it.save(flush: true)
-        }
-
-        exists = new Sql(dataSource).rows("SELECT COLUMN_NAME " +
-                "FROM INFORMATION_SCHEMA.COLUMNS " +
-                "WHERE TABLE_NAME = 'processing_server' and COLUMN_NAME = 'url';").size() == 1
-        if (exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE processing_server DROP COLUMN IF EXISTS url;")
-            new Sql(dataSource).executeUpdate("DELETE FROM processing_server;")
-        }
-        exists = new Sql(dataSource).rows("SELECT COLUMN_NAME " +
-                "FROM INFORMATION_SCHEMA.COLUMNS " +
-                "WHERE TABLE_NAME = 'processing_server' and COLUMN_NAME = 'username';").size() > 0
-        if (!exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE processing_server ADD COLUMN IF NOT EXISTS name VARCHAR NOT NULL;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE processing_server ADD CONSTRAINT unique_name UNIQUE (name);")
-            new Sql(dataSource).executeUpdate("ALTER TABLE processing_server ADD COLUMN IF NOT EXISTS username VARCHAR NOT NULL;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE processing_server ADD COLUMN IF NOT EXISTS index INTEGER NOT NULL;")
-        }
-
-        new Sql(dataSource).executeUpdate("ALTER TABLE software DROP COLUMN IF EXISTS service_name;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE software DROP COLUMN IF EXISTS result_sample;")
-        def constraints = new Sql(dataSource).rows("SELECT CONSTRAINT_NAME " +
-                "FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS " +
-                "WHERE TABLE_NAME = 'software' and CONSTRAINT_TYPE = 'UNIQUE';")
-        exists = constraints.size() == 1
-        if (exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE software DROP CONSTRAINT "+constraints[0].constraint_name+";")
-        }
-
-        new Sql(dataSource).executeUpdate("UPDATE software SET deprecated = true WHERE deprecated IS NULL;")
-        new Sql(dataSource).executeUpdate("UPDATE software_parameter SET server_parameter = false WHERE server_parameter IS NULL;")
-
-        if(SecUser.findByUsername("rabbitmq")) {
-            def rabbitmqUser = SecUser.findByUsername("rabbitmq")
-            def superAdmin = SecRole.findByAuthority("ROLE_SUPER_ADMIN")
-            if(!SecUserSecRole.findBySecUserAndSecRole(rabbitmqUser,superAdmin)) {
-                new SecUserSecRole(secUser: rabbitmqUser,secRole: superAdmin).save(flush:true)
-            }
-        }
-
-        AmqpQueue.findAllByNameLike("queueSoftware%").each {it.delete(flush: true)}
-
-        bootstrapUtilsService.addDefaultProcessingServer()
-        bootstrapUtilsService.addDefaultConstraints()
-
-    }
-
-    void initv2_1_0() {
-        log.info "2.1.0"
-        new Sql(dataSource).executeUpdate("ALTER TABLE project ADD COLUMN IF NOT EXISTS are_images_downloadable BOOLEAN DEFAULT FALSE;")
-        noSQLCollectionService.dropIndex("lastConnection", "date_1")
-    }
-
-    void initv2_0_0() {
-        log.info "2.0.0"
-        new Sql(dataSource).executeUpdate("ALTER TABLE project ALTER COLUMN ontology_id DROP NOT NULL;")
-
-        new Sql(dataSource).executeUpdate("UPDATE sec_user SET language = 'ENGLISH' WHERE language IS NULL;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE sec_user ALTER COLUMN language SET DEFAULT 'ENGLISH';")
-        new Sql(dataSource).executeUpdate("ALTER TABLE sec_user ALTER COLUMN language SET NOT NULL;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE sec_user DROP COLUMN IF EXISTS skype_account;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE sec_user DROP COLUMN IF EXISTS sipAccount;")
-
-        new Sql(dataSource).executeUpdate("DROP VIEW user_image;")
-        tableService.initTable()
-
-        def db = mongo.getDB(noSQLCollectionService.getDatabaseName())
-        db.annotationAction.update([:], [$rename:[annotation:'annotationIdent']], false, true)
-        db.annotationAction.update([:], [$set:[annotationClassName: 'be.cytomine.ontology.UserAnnotation']], false, true)
-        db.annotationAction.update([:], [$unset:[annotation:'']], false, true)
-
-        for(User systemUser :User.findAllByUsernameInList(['ImageServer1', 'superadmin', 'admin', 'rabbitmq', 'monitoring'])){
-            systemUser.origin = "SYSTEM"
-            systemUser.save();
-        }
-
-        new Sql(dataSource).executeUpdate("UPDATE sec_user SET origin = 'BOOTSTRAP' WHERE origin IS NULL;")
-    }
-
-    void initv1_2_1() {
-        log.info "1.2.1"
-        List<Configuration> configurations = Configuration.findAllByKeyLike("%.%")
-
-        for(int i = 0; i<configurations.size(); i++){
-            configurations[i].key = configurations[i].key.replace(".","_")
-            configurations[i].save()
-        }
-
-        bootstrapUtilsService.createConfigurations(true)
     }
 }
