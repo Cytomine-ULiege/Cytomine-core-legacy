@@ -59,6 +59,7 @@ class RestImageInstanceController extends RestController {
     def propertyService
     def securityACLService
     def imageServerService
+    def imageGroupService
     def statsService
 
     @RestApiMethod(description="Get an image instance")
