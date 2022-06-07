@@ -18,7 +18,6 @@ package be.cytomine.command
 
 import be.cytomine.Exception.CytomineException
 import be.cytomine.Exception.ObjectNotFoundException
-import be.cytomine.project.ProjectLastActivity
 import be.cytomine.security.SecUser
 import grails.util.GrailsNameUtils
 
@@ -201,4 +200,5 @@ class CommandService {
         //delete the redo item
         lastRedoStack.delete(flush: true)
     }
+
 }
