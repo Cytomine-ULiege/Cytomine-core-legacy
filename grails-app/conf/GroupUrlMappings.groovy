@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -32,12 +32,6 @@ class GroupUrlMappings {
         }
         "/api/image/$idabstractimage/group.$format"(controller:"restGroup"){
             action = [GET: "listGroupByAbstractImage"]
-        }
-        "/api/ldap/$id/group.$format"(controller:"restGroup"){
-            action = [GET: "isInLDAP", PUT: "resetFromLDAP"]
-        }
-        "/api/ldap/group.$format"(controller:"restGroup"){
-            action = [POST: "createFromLDAP"]
         }
     }
 }

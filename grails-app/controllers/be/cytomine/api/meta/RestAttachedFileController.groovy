@@ -1,7 +1,7 @@
 package be.cytomine.api.meta
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -94,14 +94,11 @@ class RestAttachedFileController extends RestController {
     ])
     @RestApiResponseObject(objectIdentifier = "file")
     def download() {
-        def attached = attachedFileService.read(params.get('id'))
+        AttachedFile attached = attachedFileService.read(params.get('id'))
         if(!attached || !attached.file?.exists()) {
             responseNotFound("AttachedFile",params.get('id'))
         } else {
-            response.setContentType "application/octet-stream"
-            response.setHeader "Content-disposition", "attachment; filename=${attached.filename}"
-            response.outputStream << attached.file.bytes
-            response.outputStream.flush()
+            responseFile(attached.filename, attached.file.bytes)
         }
     }
 
@@ -114,6 +111,7 @@ class RestAttachedFileController extends RestController {
         log.info "Upload attached file"
         Long domainIdent = params.long("domainIdent")
         String domainClassName = params.get("domainClassName")
+        String key = params.get("key")
 
         if(request instanceof AbstractMultipartHttpServletRequest) {
             AbstractMultipartHttpServletRequest multipart = (AbstractMultipartHttpServletRequest) request
@@ -125,6 +123,7 @@ class RestAttachedFileController extends RestController {
             domainClassName = domainClassName ?: multipart.getParameter('domainClassName')
             domainIdent = domainIdent ?: Long.parseLong(multipart.getParameter('domainIdent'))
             String filename = multipart.getParameter('filename') ?: f.originalFilename
+            key = key ?: multipart.getParameter('key')
 
             log.info "Upload $filename for domain $domainClassName $domainIdent"
             log.info "File size = ${f.size}"
@@ -141,6 +140,7 @@ class RestAttachedFileController extends RestController {
                     domainIdent: domainIdent,
                     domainClassName: domainClassName,
                     filename: filename,
+                    key: key,
                     size: f.getSize()
             ])
             responseSuccess(attachedFileService.add(json, f))

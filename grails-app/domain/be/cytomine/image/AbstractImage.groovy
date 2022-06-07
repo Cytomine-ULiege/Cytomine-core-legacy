@@ -1,7 +1,7 @@
 package be.cytomine.image
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -57,7 +57,14 @@ class AbstractImage extends CytomineDomain implements Serializable {
     Integer duration
 
     @RestApiObjectField(description = "The N-dimensional image channels (C)", mandatory = false, defaultValue = "1")
-    Integer channels
+    Integer channels // [PIMS] Concrete number of channels (RGB image = 1 concrete channel / 3 samples)
+    // TODO: in a new API, should be renamed
+
+    @RestApiObjectField(description = "The number of samples per pixel", defaultValue = "8")
+    Integer samplePerPixel = 8
+
+    @RestApiObjectField(description = "The number of bits used to encode a sample")
+    Integer bitPerSample
 
     @RestApiObjectField(description = "Physical size of a pixel along X axis", mandatory = false)
     Double physicalSizeX
@@ -74,20 +81,7 @@ class AbstractImage extends CytomineDomain implements Serializable {
     @RestApiObjectField(description = "The image max zoom")
     Integer magnification
 
-    // TODO: Remove - replaced by physical size X and Y
-    @RestApiObjectField(description = "The image resolution (microm per pixel)")
-    Double resolution
-
-    @RestApiObjectField(description = "The image bit depth (bits per channel)")
-    // TODO: remove -> deprecated
-    Integer bitDepth
-
-    @RestApiObjectField(description = "The number of bits per sample (color)")
-    Integer bitPerSample
-
-    @RestApiObjectField(description = "The number of samples (colors) per pixel")
-    Integer samplePerPixel
-
+    // TODO: Remove, no more filled by [PIMS]
     @RestApiObjectField(description = "The image colorspace")
     String colorspace
 
@@ -96,8 +90,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
 
     @RestApiObjectField(description = "The image tile size", defaultValue = "256")
     Integer tileSize = 256
-
-    Date extractedMetadata
 
     static belongsTo = Sample
 
@@ -126,27 +118,24 @@ class AbstractImage extends CytomineDomain implements Serializable {
     }
 
     static constraints = {
-        uploadedFile(nullable: true) // An abstract without uploaded file is a virtual hyper stack.
+        uploadedFile(nullable: true) // shouldn't be nullable
         originalFilename(nullable: true, blank: false, unique: false)
         scanner(nullable: true)
         sample(nullable: true)
-        width(nullable: true)
-        height(nullable: true)
-        depth(nullable: true)
-        duration(nullable: true)
-        channels(nullable: true)
+        width(nullable: true, min: 1)
+        height(nullable: true, min: 1)
+        depth(nullable: true, min: 1)
+        duration(nullable: true, min: 1)
+        channels(nullable: true, min: 1)
         physicalSizeX(nullable: true)
         physicalSizeY(nullable: true)
         physicalSizeZ(nullable: true)
         fps(nullable: true)
-        resolution(nullable: true)
         magnification(nullable: true)
-        bitDepth(nullable: true)
+        bitPerSample(nullable: true)
         colorspace(nullable: true)
         user(nullable: true)
-        bitPerSample(nullable: true)
         samplePerPixel(nullable: true)
-        extractedMetadata(nullable: true)
         tileSize(nullable: true)
     }
 
@@ -167,11 +156,14 @@ class AbstractImage extends CytomineDomain implements Serializable {
 
         domain.uploadedFile = JSONUtils.getJSONAttrDomain(json, "uploadedFile", new UploadedFile(), true)
 
-        domain.height = JSONUtils.getJSONAttrInteger(json,'height',-1)
-        domain.width = JSONUtils.getJSONAttrInteger(json,'width',-1)
+        domain.height = JSONUtils.getJSONAttrInteger(json,'height',null)
+        domain.width = JSONUtils.getJSONAttrInteger(json,'width',null)
         domain.depth = JSONUtils.getJSONAttrInteger(json, "depth", 1)
         domain.duration = JSONUtils.getJSONAttrInteger(json, "duration", 1)
         domain.channels = JSONUtils.getJSONAttrInteger(json, "channels", 1)
+        domain.samplePerPixel = JSONUtils.getJSONAttrInteger(json, 'samplePerPixel', 1)
+        domain.bitPerSample = JSONUtils.getJSONAttrInteger(json, 'bitPerSample', 8)
+
         domain.physicalSizeX = JSONUtils.getJSONAttrDouble(json, "physicalSizeX", null)
         domain.physicalSizeY = JSONUtils.getJSONAttrDouble(json, "physicalSizeY", null)
         domain.physicalSizeZ = JSONUtils.getJSONAttrDouble(json, "physicalSizeZ", null)
@@ -180,9 +172,7 @@ class AbstractImage extends CytomineDomain implements Serializable {
         domain.scanner = JSONUtils.getJSONAttrDomain(json,"scanner",new Instrument(),false)
         domain.sample = JSONUtils.getJSONAttrDomain(json,"sample",new Sample(),false)
         domain.magnification = JSONUtils.getJSONAttrInteger(json,'magnification',null)
-        domain.resolution = JSONUtils.getJSONAttrDouble(json,'resolution',null)
-        domain.bitPerSample = JSONUtils.getJSONAttrInteger(json, 'bitPerSample', null)
-        domain.samplePerPixel = JSONUtils.getJSONAttrInteger(json, 'samplePerPixel', null)
+
         domain.colorspace = JSONUtils.getJSONAttrStr(json, 'colorspace', false)
         domain.tileSize = JSONUtils.getJSONAttrInteger(json, 'tileSize', 256)
         return domain;
@@ -193,7 +183,7 @@ class AbstractImage extends CytomineDomain implements Serializable {
      * @param domain Domain source for json value
      * @return Map with fields (keys) and their values
      */
-    static def getDataFromDomain(def image) {
+    static def getDataFromDomain(AbstractImage image) {
         def returnArray = CytomineDomain.getDataFromDomain(image)
         returnArray['filename'] = image?.filename
         returnArray['originalFilename'] = image?.originalFilename
@@ -208,6 +198,7 @@ class AbstractImage extends CytomineDomain implements Serializable {
         returnArray['duration'] = image?.duration
         returnArray['channels'] = image?.channels
         returnArray['dimensions'] = image?.dimensions
+        returnArray['apparentChannels'] = image?.apparentChannels
 
         returnArray['physicalSizeX'] = image?.physicalSizeX
         returnArray['physicalSizeY'] = image?.physicalSizeY
@@ -216,20 +207,28 @@ class AbstractImage extends CytomineDomain implements Serializable {
 
         returnArray['zoom'] = image?.getZoomLevels()
         returnArray['tileSize'] = image?.tileSize
+        returnArray['isVirtual'] = image?.isVirtual()
 
-        returnArray['resolution'] = image?.resolution
         returnArray['magnification'] = image?.magnification
         returnArray['bitPerSample'] = image?.bitPerSample
         returnArray['samplePerPixel'] = image?.samplePerPixel
         returnArray['colorspace'] = image?.colorspace
         returnArray['thumb'] = UrlApi.getAbstractImageThumbUrlWithMaxSize(image ? (long)image?.id : null, 512)
         returnArray['preview'] = UrlApi.getAbstractImageThumbUrlWithMaxSize(image ? (long)image?.id : null, 1024)
-        returnArray['macroURL'] = UrlApi.getAssociatedImage(image ? (long)image?.id : null, "macro", image?.uploadedFile?.contentType, 512)
+        returnArray['macroURL'] = UrlApi.getAssociatedImage(image, "macro", image?.uploadedFile?.contentType, 256)
         returnArray
+    }
+
+    def getApparentChannels() {
+        return channels * samplePerPixel
     }
 
     def getPath() {
         return uploadedFile?.path
+    }
+
+    def isVirtual() {
+        return uploadedFile?.isVirtual()
     }
 
     def getSliceCoordinates() {
@@ -243,11 +242,10 @@ class AbstractImage extends CytomineDomain implements Serializable {
     }
 
     def getReferenceSliceCoordinate() {
-        def coordinates = getSliceCoordinates()
         return [
-                channel: coordinates.channels[(int) Math.floor(coordinates.channels.size() / 2)],
-                zStack: coordinates.zStacks[(int) Math.floor(coordinates.zStacks.size() / 2)],
-                time: coordinates.times[(int) Math.floor(coordinates.times.size() / 2)],
+                channel: (int) Math.floor(this.channels / 2),
+                zStack: (int) Math.floor(this.depth / 2),
+                time: (int) Math.floor(this.duration / 2),
         ]
     }
 

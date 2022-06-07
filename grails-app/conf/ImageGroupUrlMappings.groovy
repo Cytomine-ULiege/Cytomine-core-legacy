@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -39,25 +39,25 @@ class ImageGroupUrlMappings {
 //        }
 
         /* Image group Hdf5 special */
-//        "/api/imagegroupHDF5.$format"(controller: "restImageGroupHDF5"){
-//            action = [POST:"add"]
-//        }
-//
-//        "/api/imagegroupHDF5/$id.$format"(controller: "restImageGroupHDF5"){
-//            action = [GET:"show", PUT:"update", DELETE:"delete"]
-//        }
-//
-//        "/api/imagegroup/$group/imagegroupHDF5.$format"(controller: "restImageGroupHDF5"){
-//            action = [GET: "showFromImageGroup", DELETE:"deleteFromImageGroup"]
-//        }
-//
-//        "/api/imagegroupHDF5/$id/$x/$y/pixel.$format"(controller: "restImageGroupHDF5"){
-//            action = [GET: "pixelHDF5"]
-//        }
-//
-//        "/api/imagegroupHDF5/$id/$x/$y/$w/$h/rectangle.$format"(controller: "restImageGroupHDF5"){
-//            action = [GET: "rectangleHDF5"]
-//        }
+        /*"/api/imagegroupHDF5.$format"(controller: "restImageGroupHDF5"){
+            action = [POST:"add"]
+        }
+
+        "/api/imagegroupHDF5/$id.$format"(controller: "restImageGroupHDF5"){
+            action = [GET:"show", PUT:"update", DELETE:"delete"]
+        }
+
+        "/api/imagegroup/$group/imagegroupHDF5.$format"(controller: "restImageGroupHDF5"){
+            action = [GET: "showFromImageGroup", DELETE:"deleteFromImageGroup"]
+        }
+
+        "/api/imagegroupHDF5/$id/$x/$y/pixel.$format"(controller: "restImageGroupHDF5"){
+            action = [GET: "pixelHDF5"]
+        }
+
+        "/api/imagegroupHDF5/$id/$x/$y/$w/$h/rectangle.$format"(controller: "restImageGroupHDF5"){
+            action = [GET: "rectangleHDF5"]
+        }*/
 
     }
 }

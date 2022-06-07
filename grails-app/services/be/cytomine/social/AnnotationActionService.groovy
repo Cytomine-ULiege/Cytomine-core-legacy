@@ -2,6 +2,7 @@ package be.cytomine.social
 
 import be.cytomine.AnnotationDomain
 import be.cytomine.image.ImageInstance
+import be.cytomine.image.SliceInstance
 import be.cytomine.project.Project
 import be.cytomine.security.SecUser
 import be.cytomine.security.User
@@ -42,13 +43,23 @@ class AnnotationActionService extends ModelService {
         return action
     }
 
-    def list(ImageInstance image, User user, Long afterThan = null, Long beforeThan = null){
-        securityACLService.check(image,WRITE)
+    def list(SliceInstance slice, User user, Long afterThan = null, Long beforeThan = null){
+        securityACLService.check(slice,WRITE)
         return AnnotationAction.createCriteria().list(sort: "created", order: "asc") {
             if(user) eq("user", user)
-            eq("image", image)
+            eq("slice", slice)
             if(afterThan) gte("created", new Date(afterThan))
             if(beforeThan) lte("created", new Date(beforeThan))
+        }
+    }
+
+    def list(ImageInstance image, User user, Long afterThan = null, Long beforeThan = null) {
+        securityACLService.check(image,WRITE)
+        return AnnotationAction.createCriteria().list(sort: "created", order: "asc") {
+            if (user) eq("user", user)
+            eq("image", image)
+            if (afterThan) gte("created", new Date(afterThan))
+            if (beforeThan) lte("created", new Date(beforeThan))
         }
     }
 

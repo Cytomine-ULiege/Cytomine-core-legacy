@@ -1,7 +1,7 @@
 package be.cytomine.processing
 
 /*
- * Copyright (c) 2009-2018. Authors: see NOTICE file.
+ * Copyright (c) 2009-2022. Authors: see NOTICE file.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,6 @@ package be.cytomine.processing
 import be.cytomine.CytomineDomain
 import be.cytomine.Exception.AlreadyExistException
 import be.cytomine.utils.JSONUtils
-import com.rabbitmq.tools.json.JSONUtil
 import org.restapidoc.annotation.RestApiObject
 import org.restapidoc.annotation.RestApiObjectField
 
@@ -42,6 +41,7 @@ class SoftwareUserRepository extends CytomineDomain {
         provider(nullable: false, blank: false)
         username(nullable: false, blank: false)
         dockerUsername(nullable: false, blank: false)
+        prefix(nullable: true)
     }
 
     static mapping = {
@@ -52,11 +52,9 @@ class SoftwareUserRepository extends CytomineDomain {
     @Override
     void checkAlreadyExist() {
         SoftwareUserRepository.withNewSession {
-            if (provider && username && dockerUsername && prefix) {
-                SoftwareUserRepository softwareUserRepository = SoftwareUserRepository.findByProviderAndUsernameAndDockerUsernameAndPrefix(provider, username, dockerUsername, prefix)
-                if (softwareUserRepository != null && softwareUserRepository.id != id) {
-                    throw new AlreadyExistException("The software user repository ${softwareUserRepository.username} already exists !")
-                }
+            SoftwareUserRepository softwareUserRepository = SoftwareUserRepository.findByProviderAndUsernameAndDockerUsernameAndPrefix(provider, username, dockerUsername, prefix)
+            if (softwareUserRepository != null && softwareUserRepository.id != id) {
+                throw new AlreadyExistException("The software user repository ${softwareUserRepository.username} already exists !")
             }
         }
     }

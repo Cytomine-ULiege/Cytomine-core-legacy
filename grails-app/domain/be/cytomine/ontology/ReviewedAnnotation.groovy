@@ -1,7 +1,7 @@
 package be.cytomine.ontology
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -176,12 +176,10 @@ class ReviewedAnnotation extends AnnotationDomain implements Serializable {
 
         if (json.location && json.location instanceof Geometry) {
             domain.location = json.location
-        }
-        else {
+        } else {
             try {
                 domain.location = new WKTReader().read(json.location)
-            }
-            catch (com.vividsolutions.jts.io.ParseException ex) {
+            } catch (com.vividsolutions.jts.io.ParseException ex) {
                 throw new WrongArgumentException(ex.toString())
             }
         }

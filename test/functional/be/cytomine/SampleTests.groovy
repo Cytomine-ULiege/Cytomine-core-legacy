@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -82,7 +82,7 @@ class SampleTests  {
   }
 
   void testUpdateSampleCorrect() {
-      Sample sampleToAdd = BasicInstanceBuilder.getSample()
+      Sample sampleToAdd = BasicInstanceBuilder.getSampleNotExist()
       def data = UpdateData.createUpdateSet(sampleToAdd,[name: ["OLDNAME","NEWNAME"]])
       def result = SampleAPI.update(sampleToAdd.id, data.postData,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
       assert 200 == result.code

@@ -1,7 +1,7 @@
 package be.cytomine.ontology
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -45,11 +45,13 @@ class AnnotationListingService extends ModelService {
                 throw new WrongArgumentException("If you want to use kmeans, you must provide image bbox (=${al.bbox})")
             }
 
-            if (!al.slice) {
+            if (!al.slice && !al.slices) {
                 throw new WrongArgumentException("If you want to use kmeans, you must provide slice Id")
             }
 
-            def rule = kmeansGeometryService.mustBeReduce(al.slice,al.user,al.bbox)
+            def slices = (al.slices) ? al.slices : [al.slice]
+
+            def rule = kmeansGeometryService.mustBeReduce(slices,al.user,al.bbox)
             al.kmeansValue = rule
         } else {
             //no kmeans
@@ -70,17 +72,6 @@ class AnnotationListingService extends ModelService {
 
     }
 
-    def countGenericAnnotation(AnnotationListing al) {
-        def sql = new Sql(dataSource)
-        def size
-        log.info al.getAnnotationCountRequest()
-        sql.eachRow(al.getAnnotationCountRequest()) {
-            size = it.count
-        }
-        sql.close()
-        return size
-    }
-
     /**
      * Execute request and format result into a list of map
      */
@@ -96,7 +87,7 @@ class AnnotationListingService extends ModelService {
 
         def realColumn = []
         def request = al.getAnnotationsRequest()
-        log.info(request)
+        log.debug(request)
 
         boolean termAsked = false
         boolean trackAsked = false

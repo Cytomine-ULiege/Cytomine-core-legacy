@@ -1,7 +1,7 @@
 package be.cytomine.api.processing
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -54,6 +54,7 @@ class RestJobController extends RestController {
     def securityACLService
     def jobRuntimeService
     def statsService
+    def transactionService
 
     /**
      * List all job
@@ -113,6 +114,31 @@ class RestJobController extends RestController {
     def add() {
         try {
             def result = jobService.add(request.JSON)
+            long idJob = result?.data?.job?.id
+            def userjob = jobService.createUserJob(secUserService.getUser(springSecurityService.currentUser.id), Job.read(idJob))
+            result?.data?.job?.userJob = userjob?.id
+            result?.data?.job?.username = userjob?.humanUsername()
+            log.info userjob
+            responseResult(result)
+        } catch (CytomineException e) {
+            log.error(e)
+            response([success: false, errors: e.msg], e.code)
+        }
+    }
+
+    /**
+     * Create a new job based on an already existing one
+     */
+    @RestApiMethod(description="Create a new job based on an already existing one")
+    @RestApiParams(params=[
+            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH,description = "The original job id")
+    ])
+    def copy() {
+        try {
+            long jobId = params.long("id")
+            Job job = Job.read(jobId)
+
+            def result = jobService.copy(job)
             long idJob = result?.data?.job?.id
             def userjob = jobService.createUserJob(secUserService.getUser(springSecurityService.currentUser.id), Job.read(idJob))
             result?.data?.job?.userJob = userjob?.id
@@ -204,46 +230,6 @@ class RestJobController extends RestController {
         return responseSuccess(job)
     }
 
-    //TODO:APIDOC
-    def preview() {
-        long idJob = params.long("id")
-        Job job = Job.read(idJob)
-        if (!job.software.service.previewAvailable()) {
-            throw new CytomineMethodNotYetImplementedException("Preview is not available for $job.software" )
-        }
-        securityACLService.check(job.container(),READ)
-        UserJob userJob = UserJob.findByJob(job)
-        job.software.service.init(job, userJob)
-        job.software.service.execute(job, userJob, true)
-        responseSuccess(job)
-    }
-
-    //TODO:APIDOC
-    def getPreviewRoi() {
-        Job job = jobService.read(params.long('id'))
-        byte[] data = job.software.service.getPreviewROI(job)
-        if (data) {
-            response.setHeader "Content-disposition", "inline"
-            response.outputStream << data
-            response.outputStream.flush()
-        } else {
-            responseNotFound("JobData", "getPreviewRoi")
-        }
-    }
-
-    //TODO:APIDOC
-    def getPreview() {
-        Job job = jobService.read(params.long('id'))
-        byte[] data = job.software.service.getPreview(job)
-        if (data) {
-            response.setHeader "Content-disposition", "inline"
-            response.outputStream << data
-            response.outputStream.flush()
-        } else {
-            responseNotFound("JobData", "getPreview")
-        }
-    }
-
     def setFavorite() {
         Job job = jobService.read(params.long('id'))
         securityACLService.checkisNotReadOnly(job.container())
@@ -255,17 +241,24 @@ class RestJobController extends RestController {
         }
     }
 
+    @RestApiMethod(description="Get the execution log of a job")
+    @RestApiParams(params=[
+            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH,description = "The job id")
+    ])
     def getLog() {
         Job job = jobService.read(params.long('id'))
-        def data = jobService.getLog(job)
-        if (data) {
-            responseSuccess(data)
+        if(!job){
+            responseNotFound("Job", params.id)
         } else {
-            responseNotFound("Job log", params.id)
+            def data = jobService.getLog(job)
+            if (data) {
+                responseSuccess(data)
+            } else {
+                responseNotFound("Logs of Job", params.id)
+            }
         }
     }
 
-    def transactionService
 
     /**
      * Delete the full data set build by the job

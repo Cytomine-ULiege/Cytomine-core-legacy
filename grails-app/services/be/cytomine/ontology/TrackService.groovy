@@ -17,7 +17,7 @@ import grails.converters.JSON
 import static org.springframework.security.acls.domain.BasePermission.READ
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -47,6 +47,7 @@ class TrackService extends ModelService {
         Track track = Track.read(id)
         if (track) {
             securityACLService.check(track, READ)
+            checkDeleted(track)
         }
         track
     }
@@ -54,16 +55,6 @@ class TrackService extends ModelService {
     def list(ImageInstance image) {
         securityACLService.check(image, READ)
         Track.findAllByImageAndDeletedIsNull(image)
-    }
-
-    def list(SliceInstance slice) {
-        securityACLService.check(slice.container(), READ)
-        AnnotationTrack.createCriteria().list {
-            eq("slice", slice)
-            projection {
-                groupProperty("track")
-            }
-        }
     }
 
     def list(Project project) {
@@ -97,7 +88,7 @@ class TrackService extends ModelService {
         json.project = project.id
 
         securityACLService.check(project, READ)
-        securityACLService.checkisNotReadOnly(project)
+        securityACLService.checkFullOrRestrictedForOwner(image, image.user)
 
         SecUser currentUser = cytomineService.getCurrentUser()
         Command c = new AddCommand(user: currentUser)
@@ -106,7 +97,7 @@ class TrackService extends ModelService {
 
     def update(Track track, def json) {
         securityACLService.check(track, READ)
-        securityACLService.checkisNotReadOnly(track)
+        securityACLService.checkFullOrRestrictedForOwner(track.image, track.image.user)
         SecUser currentUser = cytomineService.getCurrentUser()
 
         ImageInstance image = imageInstanceService.read(json.image)
@@ -119,7 +110,7 @@ class TrackService extends ModelService {
 
     def delete(Track track, Transaction transaction = null, Task task = null, boolean printMessage = true) {
         securityACLService.check(track, READ)
-        securityACLService.checkisNotReadOnly(track)
+        securityACLService.checkFullOrRestrictedForOwner(track.image, track.image.user)
 
         SecUser currentUser = cytomineService.getCurrentUser()
         def jsonNewData = JSON.parse(track.encodeAsJSON())

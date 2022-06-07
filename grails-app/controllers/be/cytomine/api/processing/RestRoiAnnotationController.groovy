@@ -1,7 +1,7 @@
 package be.cytomine.api.processing
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -138,7 +138,8 @@ class RestRoiAnnotationController extends RestController {
         RoiAnnotation annotation = RoiAnnotation.read(params.long("id"))
         if (annotation) {
             params.geometry = annotation.location
-            responseByteArray(imageServerService.crop(annotation, params))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.crop(annotation, params, false, false, etag))
         } else {
             responseNotFound("RoiAnnotation", params.id)
         }
@@ -164,7 +165,8 @@ class RestRoiAnnotationController extends RestController {
         if (annotation) {
             params.mask = true
             params.geometry = annotation.location
-            responseByteArray(imageServerService.crop(annotation, params))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.crop(annotation, params, false, false, etag))
         } else {
             responseNotFound("RoiAnnotation", params.id)
         }
@@ -189,7 +191,8 @@ class RestRoiAnnotationController extends RestController {
         if (annotation) {
             params.alphaMask = true
             params.geometry = annotation.location
-            responseByteArray(imageServerService.crop(annotation, params))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.crop(annotation, params, false, false, etag))
         } else {
             responseNotFound("RoiAnnotation", params.id)
         }

@@ -1,7 +1,7 @@
 package be.cytomine.command
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -112,7 +112,7 @@ class Command extends CytomineDomain {
     }
 
     public String toString() {
-        return this.id + "[" + this.created + "]";
+        return this.class.simpleName +" "+this.id + "[" + this.created + "]";
     }
 
     /**

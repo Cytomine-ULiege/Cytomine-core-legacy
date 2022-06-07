@@ -1,7 +1,7 @@
 package be.cytomine.processing
 
 /*
- * Copyright (c) 2009-2018. Authors: see NOTICE file.
+ * Copyright (c) 2009-2022. Authors: see NOTICE file.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@ class SoftwareUserRepositoryService extends ModelService {
     def transactionService
     def securityACLService
     def amqpQueueService
+    def softwareService
 
     @Override
     def currentDomain() {
@@ -94,14 +95,10 @@ class SoftwareUserRepositoryService extends ModelService {
         return executeCommand(c, domain, null)
     }
 
-//    def deleteDependentSoftware(SoftwareUserRepository domain, Transaction transaction, Task task = null) {
-//
-//
-//        log.info("delteDependantSoftware ${Software.findAllBySoftwareRepository(domain).size()}")
-//        Software.findAllBySoftwareRepository(domain).each {
-//            softwareService.delete(it, transaction, null, false)
-//        }
-//    }
+    def deleteDependentSoftware(SoftwareUserRepository domain, Transaction transaction, Task task = null) {
+        log.info("deleteDependantSoftware ${Software.findAllBySoftwareUserRepository(domain).size()}")
+        Software.executeUpdate("update Software set softwareUserRepository = null where softwareUserRepository.id = ?", [domain.id])
+    }
 
     @Override
     def getStringParamsI18n(def domain) {
@@ -113,7 +110,6 @@ class SoftwareUserRepositoryService extends ModelService {
 
         JsonBuilder jsonBuilder = new JsonBuilder()
         jsonBuilder(message)
-
         amqpQueueService.publishMessage(AmqpQueue.findByName("queueCommunication"), jsonBuilder.toString())
     }
 

@@ -1,9 +1,7 @@
 package be.cytomine.image
 
-import be.cytomine.Exception.ConstraintException
-
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -18,9 +16,9 @@ import be.cytomine.Exception.ConstraintException
 * limitations under the License.
 */
 
+import be.cytomine.Exception.ConstraintException
 import be.cytomine.Exception.CytomineException
 import be.cytomine.Exception.ForbiddenException
-import be.cytomine.Exception.WrongArgumentException
 import be.cytomine.command.AddCommand
 import be.cytomine.command.Command
 import be.cytomine.command.DeleteCommand
@@ -36,6 +34,7 @@ import be.cytomine.utils.JSONUtils
 import be.cytomine.utils.ModelService
 import be.cytomine.utils.Task
 import grails.converters.JSON
+import org.codehaus.groovy.grails.web.json.JSONObject
 
 import static org.springframework.security.acls.domain.BasePermission.READ
 import static org.springframework.security.acls.domain.BasePermission.WRITE
@@ -106,8 +105,7 @@ class AbstractImageService extends ModelService {
             result =  criteriaRequestWithPagination(AbstractImage, max, offset, {
                 isNull("deleted")
             }, validSearchParameters, sortedProperty, sortDirection)
-        }
-        else {
+        } else {
             List<Storage> storages = securityACLService.getStorageList(cytomineService.currentUser, false)
             result =  criteriaRequestWithPagination(AbstractImage, max, offset, {
                 createAlias("uploadedFile", "uf")
@@ -131,13 +129,19 @@ class AbstractImageService extends ModelService {
         return result
     }
 
-    def add(def json) throws CytomineException {
-        def currentUser = cytomineService.currentUser
+    /**
+     * Add the new domain with JSON data
+     * @param json New domain data
+     * @return Response structure (created domain data,..)
+     */
+    def add(JSONObject json) throws CytomineException {
+        transactionService.start()
+        SecUser currentUser = cytomineService.getCurrentUser()
         securityACLService.checkUser(currentUser)
 
         if (json.uploadedFile) {
             UploadedFile uploadedFile = uploadedFileService.read(json.uploadedFile as Long)
-            if (uploadedFile.status != UploadedFile.Status.DEPLOYING.code) {
+            if (uploadedFile?.status != UploadedFile.Status.DEPLOYING.code) {
                 // throw new Error()
             }
         }
@@ -161,48 +165,50 @@ class AbstractImageService extends ModelService {
     def update(AbstractImage image,def jsonNewData) throws CytomineException {
         securityACLService.checkAtLeastOne(image,WRITE)
         SecUser currentUser = cytomineService.getCurrentUser()
-        return executeCommand(new EditCommand(user: currentUser), image,jsonNewData)
         def attributes = JSON.parse(image.encodeAsJSON())
         def res = executeCommand(new EditCommand(user: currentUser), image,jsonNewData)
         AbstractImage abstractImage = res.object
 
         Integer magnification = JSONUtils.getJSONAttrInteger(attributes,'magnification',null)
-        Double resolution = JSONUtils.getJSONAttrDouble(attributes,"resolution",null)
+        Double physicalSizeX = JSONUtils.getJSONAttrDouble(attributes,"physicalSizeX",null)
 
         boolean magnificationUpdated = magnification != abstractImage.magnification
-        boolean resolutionUpdated = resolution != abstractImage.resolution
+        boolean physicalSizeXUpdated = physicalSizeX != abstractImage.physicalSizeX
+        log.info("magnificationUpdated=$magnificationUpdated")
+        log.info("physicalSizeXUpdated=$physicalSizeXUpdated")
+        log.info("magnification=$magnification")
+        log.info("physicalSizeX=$physicalSizeX")
 
         def images = []
-        if(resolutionUpdated && magnificationUpdated ) {
-            if(resolution!= null && magnification!= null) {
-                images.addAll(ImageInstance.findAllByBaseImageAndResolutionAndMagnification(image,resolution, magnification))
-            } else if(resolution!= null) {
-                images.addAll(ImageInstance.findAllByBaseImageAndResolutionAndMagnificationIsNull(image,resolution))
+        if(physicalSizeXUpdated && magnificationUpdated ) {
+            if(physicalSizeX!= null && magnification!= null) {
+                images.addAll(ImageInstance.findAllByBaseImageAndPhysicalSizeXAndMagnification(image,physicalSizeX, magnification))
+            } else if(physicalSizeX!= null) {
+                images.addAll(ImageInstance.findAllByBaseImageAndPhysicalSizeXAndMagnificationIsNull(image,physicalSizeX))
             } else if(magnification!= null) {
-                images.addAll(ImageInstance.findAllByBaseImageAndResolutionIsNullAndMagnification(image,magnification))
+                images.addAll(ImageInstance.findAllByBaseImageAndPhysicalSizeXIsNullAndMagnification(image,magnification))
             } else {
-                images.addAll(ImageInstance.findAllByBaseImageAndResolutionIsNullAndMagnificationIsNull(image))
+                images.addAll(ImageInstance.findAllByBaseImageAndPhysicalSizeXIsNullAndMagnificationIsNull(image))
             }
-
             images.each {
                 def json = JSON.parse(it.encodeAsJSON())
-                json.resolution = abstractImage.resolution
+                json.physicalSizeX = abstractImage.physicalSizeX
                 json.magnification = abstractImage.magnification
                 imageInstanceService.update(it, json)
             }
         }
         //ii with same res & magn than ai were updated so we will fetch only ii with same res and different magn
-        if(resolutionUpdated) {
+        if(physicalSizeXUpdated) {
             images = []
-            if(resolution!= null) {
-                images.addAll(ImageInstance.findAllByBaseImageAndResolution(image,resolution))
+            if(physicalSizeX!= null) {
+                images.addAll(ImageInstance.findAllByBaseImageAndPhysicalSizeX(image,physicalSizeX))
             } else {
-                images.addAll(ImageInstance.findAllByBaseImageAndResolutionIsNull(image))
+                images.addAll(ImageInstance.findAllByBaseImageAndPhysicalSizeXIsNull(image))
             }
 
             images.each {
                 def json = JSON.parse(it.encodeAsJSON())
-                json.resolution = abstractImage.resolution
+                json.physicalSizeX = abstractImage.physicalSizeX
                 imageInstanceService.update(it, json)
             }
 
@@ -326,12 +332,6 @@ class AbstractImageService extends ModelService {
     def deleteDependentNestedImageInstance(AbstractImage ai, Transaction transaction,Task task=null) {
         NestedImageInstance.findAllByBaseImage(ai).each {
             it.delete(flush: true)
-        }
-    }
-
-    def deleteDependentSampleHistogram(SliceInstance slice, Transaction transaction, Task task = null) {
-        SampleHistogram.findAllBySlice(slice).each {
-            it.delete()
         }
     }
 }

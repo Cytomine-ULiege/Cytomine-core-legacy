@@ -1,7 +1,7 @@
 package be.cytomine.security
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -167,7 +167,7 @@ class AnnotationTermSecurityTests extends SecurityTestsAbstract {
         annotationTerm = result.data
 
         project.mode = Project.EditingMode.READ_ONLY
-        project.save(true)
+        project.save(failOnError: true, flush: true)
 
         // Get/List annotation term with user 2
         assert (200 == AnnotationTermAPI.showAnnotationTerm(annotationTerm.userAnnotation.id, annotationTerm.term.id, annotationTerm.user.id, SecurityTestsAbstract.USERNAME2, SecurityTestsAbstract.PASSWORD2).code)
@@ -178,7 +178,7 @@ class AnnotationTermSecurityTests extends SecurityTestsAbstract {
         assert (403 == AnnotationTermAPI.deleteAnnotationTerm(annotationTerm.userAnnotation.id, annotationTerm.term.id, annotationTerm.user.id, SecurityTestsAbstract.USERNAME1, SecurityTestsAbstract.PASSWORD1).code)
 
         project.mode = Project.EditingMode.RESTRICTED
-        project.save(true)
+        project.save(failOnError: true, flush: true)
 
         // Get/List annotation term with user 2
         assert (200 == AnnotationTermAPI.showAnnotationTerm(annotationTerm.userAnnotation.id, annotationTerm.term.id, annotationTerm.user.id, SecurityTestsAbstract.USERNAME2, SecurityTestsAbstract.PASSWORD2).code)
@@ -191,7 +191,7 @@ class AnnotationTermSecurityTests extends SecurityTestsAbstract {
         assert (200 == AnnotationTermAPI.deleteAnnotationTerm(annotationTerm.userAnnotation.id,annotationTerm.term.id,annotationTerm.user.id, SecurityTestsAbstract.USERNAME1, SecurityTestsAbstract.PASSWORD1).code)
 
         project.mode = Project.EditingMode.CLASSIC
-        project.save(true)
+        BasicInstanceBuilder.saveDomain(project)
 
         // Add new annotation term with user 2
         annotationTerm = BasicInstanceBuilder.getAnnotationTermNotExist()

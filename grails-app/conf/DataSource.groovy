@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -132,7 +132,7 @@ environments {
         dataSource {
             //loggingSql = true
             dbCreate = "create"
-            url = "jdbc:postgresql://localhost:5432/docker"
+            url = "jdbc:postgresql://localhost:5433/docker"
             username = "docker"
             password = "docker"
         }
@@ -174,3 +174,22 @@ grails {
     }
 }
 
+environments {
+    test {
+        grails {
+            mongo {
+                port = 27018
+            }
+        }
+    }
+}
+/*
+environments {
+    test {
+        grails {
+            mongo {
+                databaseName = "cytominetest"
+            }
+        }
+    }
+} */

@@ -1,7 +1,7 @@
 package be.cytomine.image
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -22,7 +22,6 @@ import be.cytomine.Exception.ForbiddenException
 import be.cytomine.api.UrlApi
 import be.cytomine.command.*
 import be.cytomine.image.group.ImageGroupImageInstance
-import be.cytomine.image.multidim.ImageSequence
 import be.cytomine.ontology.AlgoAnnotation
 import be.cytomine.ontology.AnnotationTerm
 import be.cytomine.meta.Property
@@ -45,6 +44,7 @@ import groovy.sql.GroovyResultSet
 import groovy.sql.Sql
 import org.hibernate.FetchMode
 import org.restapidoc.annotation.RestApiObjectField
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.util.ReflectionUtils
 
 import static org.springframework.security.acls.domain.BasePermission.READ
@@ -59,9 +59,7 @@ class ImageInstanceService extends ModelService {
     def algoAnnotationService
     def dataSource
     def reviewedAnnotationService
-    def imageSequenceService
     def propertyService
-    def annotationIndexService
     def securityACLService
     def mongo
     def noSQLCollectionService
@@ -97,11 +95,12 @@ class ImageInstanceService extends ModelService {
         return data
     }
 
+    @Transactional
     def list(User user, String sortColumn = "created", String sortDirection = "desc", def searchParameters = [], Long max = 0, Long offset = 0) {
 
         securityACLService.checkIsSameUser(user, cytomineService.currentUser)
 
-        String imageInstanceAlias = "ii"
+        String imageInstanceAlias = "ui"
         String abstractImageAlias = "ai"
 
         if (!sortColumn) sortColumn = "created"
@@ -121,7 +120,7 @@ class ImageInstanceService extends ModelService {
         validatedSearchParameters.findAll { !it.property.contains(".") }.each {
             it.property = "${imageInstanceAlias}." + it.property
         }
-        validatedSearchParameters.findAll { it.property == "ii.instanceFilename" }.each { it.property = "name" }
+        validatedSearchParameters.findAll { it.property == "ui.instanceFilename" }.each { it.property = "name" }
 
         boolean joinAI = validatedSearchParameters.any {it.property.contains(abstractImageAlias + ".")} || sortedProperty.contains(abstractImageAlias + ".")
 
@@ -154,7 +153,7 @@ class ImageInstanceService extends ModelService {
             search += sqlSearchConditions.abstractImage
         }
         if(sqlSearchConditions.tags){
-            from += "LEFT OUTER JOIN tag_domain_association tda ON ii.id = tda.domain_ident AND tda.domain_class_name = 'be.cytomine.image.ImageInstance' "
+            from += "LEFT OUTER JOIN tag_domain_association tda ON ui.id = tda.domain_ident AND tda.domain_class_name = 'be.cytomine.image.ImageInstance' "
             search +=" AND "
             search += sqlSearchConditions.tags
         }
@@ -345,9 +344,10 @@ class ImageInstanceService extends ModelService {
         if(sortColumn.equals("numberOfReviewedAnnotations")) sortColumn = "countImageReviewedAnnotations"
 
         String sortedProperty = ReflectionUtils.findField(ImageInstance, sortColumn) ? "${imageInstanceAlias}." + sortColumn : null
+        if(sortColumn.equals("blindedName")) sortColumn = "id"
         if(!sortedProperty) sortedProperty = ReflectionUtils.findField(AbstractImage, sortColumn) ? abstractImageAlias + "." + sortColumn : null
         if(!sortedProperty) sortedProperty = ReflectionUtils.findField(UploadedFile, sortColumn) ? mimeAlias + "." + sortColumn : null
-        if(!sortedProperty) throw new CytomineMethodNotYetImplementedException("ImageInstance list sorted by $sortDirection is not implemented")
+        if(!sortedProperty) throw new CytomineMethodNotYetImplementedException("ImageInstance list sorted by $sortedProperty is not implemented")
         sortedProperty = fieldNameToSQL(sortedProperty)
 
         def validatedSearchParameters = getDomainAssociatedSearchParameters(searchParameters, project.blindMode)
@@ -481,8 +481,6 @@ class ImageInstanceService extends ModelService {
             mapParams.put("name", blindedNameSearch)
         }
 
-        println request
-        println mapParams
         if (!light) {
             sql.eachRow(request, mapParams) {
                 def map = [:]
@@ -679,140 +677,6 @@ class ImageInstanceService extends ModelService {
         return bounds
     }
 
-//    private long copyAnnotationLayer(ImageInstance image, User user, ImageInstance based, def usersProject,Task task, double total, double alreadyDone,SecUser currentUser, Boolean giveMe ) {
-//        log.info "copyAnnotationLayer=$image | $user "
-//         def alreadyDoneLocal = alreadyDone
-//         UserAnnotation.findAllByImageAndUser(image,user).each {
-//             copyAnnotation(it,based,usersProject,currentUser,giveMe)
-//             log.info "alreadyDone=$alreadyDone total=$total"
-//             taskService.updateTask(task,Math.min(100,((alreadyDoneLocal/total)*100d).intValue()),"Start to copy ${total.intValue()} annotations...")
-//             alreadyDoneLocal = alreadyDoneLocal +1
-//         }
-//        alreadyDoneLocal
-//    }
-
-//
-//    private def copyAnnotation(UserAnnotation based, ImageInstance dest,def usersProject,SecUser currentUser,Boolean giveMe) {
-//        log.info "copyAnnotationLayer=${based.id}"
-//
-//        //copy annotation
-//        UserAnnotation annotation = new UserAnnotation()
-//        annotation.created = based.created
-//        annotation.geometryCompression = based.geometryCompression
-//        annotation.image = dest
-//        annotation.location = based.location
-//        annotation.project = dest.project
-//        annotation.updated =  based.updated
-//        annotation.user = (giveMe? currentUser : based.user)
-//        annotation.wktLocation = based.wktLocation
-//        userAnnotationService.saveDomain(annotation)
-//
-//        //copy term
-//
-//        AnnotationTerm.findAllByUserAnnotation(based).each { basedAT ->
-//            if(usersProject.contains(basedAT.user.id) && basedAT.term.ontology==dest.project.ontology) {
-//                AnnotationTerm at = new AnnotationTerm()
-//                at.user = basedAT.user
-//                at.term = basedAT.term
-//                at.userAnnotation = annotation
-//                userAnnotationService.saveDomain(at)
-//            }
-//        }
-//
-//        //copy description
-//        Description.findAllByDomainIdent(based.id).each {
-//            Description description = new Description()
-//            description.data = it.data
-//            description.domainClassName = it.domainClassName
-//            description.domainIdent = annotation.id
-//            userAnnotationService.saveDomain(description)
-//        }
-//
-//        //copy properties
-//        Property.findAllByDomainIdent(based.id).each {
-//            Property property = new Property()
-//            property.key = it.key
-//            property.value = it.value
-//            property.domainClassName = it.domainClassName
-//            property.domainIdent = annotation.id
-//            userAnnotationService.saveDomain(property)
-//        }
-//
-//    }
-//
-//    public def copyLayers(ImageInstance image,def layers,def usersProject,Task task, SecUser currentUser,Boolean giveMe) {
-//        taskService.updateTask(task, 0, "Start to copy...")
-//        double total = 0
-//        if (task) {
-//            layers.each { couple ->
-//                def idImage = Long.parseLong(couple.split("_")[0])
-//                def idUser = Long.parseLong(couple.split("_")[1])
-//                def number = annotationIndexService.count(ImageInstance.read(idImage), SecUser.read(idUser))
-//                total = total + number
-//            }
-//        }
-//        taskService.updateTask(task, 0, "Start to copy $total annotations...")
-//        double alreadyDone = 0
-//        layers.each { couple ->
-//            def idImage = Long.parseLong(couple.split("_")[0])
-//            def idUser = Long.parseLong(couple.split("_")[1])
-//            alreadyDone = copyAnnotationLayer(ImageInstance.read(idImage), SecUser.read(idUser), image, usersProject,task, total, alreadyDone,currentUser,giveMe)
-//        }
-//        return []
-//    }
-//
-//
-//    def getLayersFromAbstractImage(AbstractImage image, ImageInstance exclude, def currentUsersProject,def layerFromNewImage, Project project = null) {
-//           //get id of last open image
-//
-//           def layers = []
-//           def adminsMap = [:]
-//
-//           def req1 = getLayersFromAbtrsactImageSQLRequestStr(true,project)
-//           def sql = new Sql(dataSource)
-//            sql.eachRow(req1,[image.id,exclude.id]) {
-//               if(currentUsersProject.contains(it.project) && layerFromNewImage.contains(it.user)) {
-//                   layers << [image:it.image,user:it.user,projectName:it.projectName,project:it.project,lastname:it.lastname,firstname:it.firstname,username:it.username,admin:it.admin]
-//                   adminsMap.put(it.image+"_"+it.user,true)
-//               }
-//
-//           }
-//        sql.close()
-//
-//        def req2 = getLayersFromAbtrsactImageSQLRequestStr(false,project)
-//
-//        sql = new Sql(dataSource)
-//        sql.eachRow(req2,[image.id,exclude.id]) {
-//            if(!adminsMap.get(it.image+"_"+it.user) && currentUsersProject.contains(it.project) && layerFromNewImage.contains(it.user)) {
-//                layers << [image:it.image,user:it.user,projectName:it.projectName,project:it.project,lastname:it.lastname,firstname:it.firstname,username:it.username,admin:it.admin]
-//            }
-//
-//        }
-//        sql.close()
-//
-//        return layers
-//
-//    }
-//
-//    private String getLayersFromAbtrsactImageSQLRequestStr(boolean admin,Project project = null) {
-//        return """
-//            SELECT ii.id as image,su.id as user,p.name as projectName, p.id as project, su.lastname as lastname, su.firstname as firstname, su.username as username, '${admin}' as admin, count_annotation as annotations
-//            FROM image_instance ii, project p, ${admin? "admin_project" : "user_project" } up, sec_user su, annotation_index ai
-//            WHERE base_image_id = ?
-//            AND ii.id <> ?
-//            AND ii.deleted IS NULL
-//            AND ii.parent_id IS NULL
-//            AND ii.project_id = p.id
-//            AND up.id = p.id
-//            AND up.user_id = su.id
-//            AND ai.user_id = su.id
-//            AND ai.image_id = ii.id
-//            ${project? "AND p.id = " + project.id  : ""}
-//            ORDER BY p.name, su.lastname,su.firstname,su.username;
-//        """
-//
-//    }
-
     def getReferenceSlice(def id) {
         def image = read(id)
         return image.referenceSlice
@@ -840,6 +704,11 @@ class ImageInstanceService extends ModelService {
             def jsonNewData = JSON.parse(alreadyExist.encodeAsJSON())
             jsonNewData.deleted = null
             Command c = new EditCommand(user: currentUser)
+            SliceInstance.findAllByImage(alreadyExist).each {
+                def newValues = JSON.parse(it.encodeAsJSON())
+                newValues.deleted = null
+                sliceInstanceService.update(it, newValues)
+            }
             return executeCommand(c, alreadyExist, jsonNewData)
         }
         else {
@@ -853,6 +722,10 @@ class ImageInstanceService extends ModelService {
         abstractSlices.each {
             new SliceInstance(baseSlice: it, image: domain, project: domain.project).save()
         }
+    }
+
+    def beforeDelete(ImageInstance domain) {
+        SliceInstance.findAllByImage(domain).each { it.delete() }
     }
 
     /**
@@ -948,12 +821,6 @@ class ImageInstanceService extends ModelService {
         }
     }
 
-    def deleteDependentImageSequence(ImageInstance image, Transaction transaction, Task task = null) {
-        ImageSequence.findAllByImage(image).each {
-            imageSequenceService.delete(it, transaction, null, false)
-        }
-    }
-
     def deleteDependentLastUserPosition(ImageInstance image, Transaction transaction, Task task = null) {
         LastUserPosition.findAllByImage(image).each {
             it.delete()
@@ -1025,6 +892,7 @@ class ImageInstanceService extends ModelService {
         def validParameters = getDomainAssociatedSearchParameters(ImageInstance, searchParameters)
 
         String abstractImageAlias = "ai"
+        String imageInstanceAlias = "ii"
         validParameters.addAll(getDomainAssociatedSearchParameters(AbstractImage, searchParameters).collect {[operator:it.operator, property:abstractImageAlias+"."+it.property, value:it.value]})
         validParameters.addAll(getDomainAssociatedSearchParameters(UploadedFile, searchParameters).collect {[operator:it.operator, property:"mime."+it.property, value:it.value]})
 
@@ -1049,6 +917,10 @@ class ImageInstanceService extends ModelService {
             log.debug "The following search parameters have not been validated: "+searchParameters
         }
 
+        validParameters.findAll { it.property.equals("baseImage") }.each {
+            it.property = "base_image_id"
+            it.value = it.value.id
+        }
         return validParameters
     }
 

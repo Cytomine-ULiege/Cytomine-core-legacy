@@ -1,7 +1,7 @@
 package be.cytomine.api.security
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -93,29 +93,5 @@ class RestGroupController extends RestController {
     ])
     def delete() {
         delete(groupService, JSON.parse("{id : $params.id}"),null)
-    }
-
-    @RestApiMethod(description="Check if a group is in the LDAP")
-    @RestApiParams(params=[
-            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The group id "),
-    ])
-    def isInLDAP() {
-        def result = groupService.isInLdap(params.long('id'))
-        def returnArray = [:]
-        returnArray["result"] = result
-        responseSuccess(returnArray)
-    }
-
-    @RestApiMethod(description="Create a group from the LDAP")
-    def createFromLDAP() {
-        responseSuccess(groupService.createFromLDAP(request.JSON))
-    }
-
-    @RestApiParams(params=[
-            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The group id "),
-    ])
-    @RestApiMethod(description="Reset a group with the informations in the LDAP")
-    def resetFromLDAP() {
-        responseSuccess(groupService.resetFromLDAP(params.long('id')))
     }
 }

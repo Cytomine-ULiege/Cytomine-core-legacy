@@ -1,7 +1,7 @@
 package be.cytomine.processing
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -107,9 +107,9 @@ class JobDataService extends ModelService {
     private JobData saveInDatabase(JobData jobData, byte[] data) {
         JobDataBinaryValue value = new JobDataBinaryValue(jobData:jobData)
         value.data = data
-        value.save(failOnError: true)
+        value.save(failOnError: true, flush: true)
         jobData.value = value
-        jobData.save(failOnError: true)
+        jobData.save(failOnError: true, flush:true)
 
         jobData.size = data.length;
         return jobData

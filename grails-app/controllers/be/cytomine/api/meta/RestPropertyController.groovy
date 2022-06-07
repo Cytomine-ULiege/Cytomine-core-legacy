@@ -1,7 +1,7 @@
 package be.cytomine.api.meta
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -36,7 +36,7 @@ import org.restapidoc.pojo.RestApiParamType
 import static org.springframework.security.acls.domain.BasePermission.READ
 import static org.springframework.security.acls.domain.BasePermission.WRITE
 
-@RestApi(name = "Ontology | property services", description = "Methods for managing properties")
+@RestApi(name = "Metadata | property services", description = "Methods for managing properties")
 class RestPropertyController extends RestController {
 
     def propertyService
@@ -106,7 +106,7 @@ class RestPropertyController extends RestController {
         if(domain) {
             responseSuccess(propertyService.list(domain))
         } else {
-            responseNotFound("ImageInstance",params.idImageInstance)
+            responseNotFound("Cytomine domain "+params.get("domainClassName"),params.long('domainIdent'))
         }
     }
 

@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -30,17 +30,14 @@ class JobUrlMappings {
         "/api/job/$id/execute.$format" (controller : "restJob") {
             action = [POST : "execute", GET: "execute"]
         }
+        "/api/job/$id/copy.$format" (controller : "restJob") {
+            action = [POST : "copy"]
+        }
         "/api/job/$jobId/processing_server/$processingServerId/execute.$format" (controller: "restJob") {
             action = [POST: "executeWithProcessingServer", GET: "executeWithProcessingServer"]
         }
         "/api/job/$id/kill.$format"(controller: "restJob") {
             action = [POST: "kill", GET: "kill"]
-        }
-        "/api/job/$id/preview_roi.$format" (controller : "restJob") {
-            action = [GET : "getPreviewRoi"]
-        }
-        "/api/job/$id/preview.$format" (controller : "restJob") {
-            action = [POST : "preview", GET : "getPreview"]
         }
 
         "/api/job/$id/log.$format" (controller: "restJob") {

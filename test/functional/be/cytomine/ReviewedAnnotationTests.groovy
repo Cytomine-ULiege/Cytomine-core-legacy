@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -101,6 +101,19 @@ class ReviewedAnnotationTests  {
 
         result = ReviewedAnnotationAPI.redo()
         assert 200 == result.code
+
+        result = ReviewedAnnotationAPI.show(idAnnotation, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+
+        result = ReviewedAnnotationAPI.create(json.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 409 == result.code
+
+        result = ReviewedAnnotationAPI.delete(idAnnotation, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+
+        result = ReviewedAnnotationAPI.create(json.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        idAnnotation = result.data.id
 
         result = ReviewedAnnotationAPI.show(idAnnotation, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
@@ -428,11 +441,20 @@ class ReviewedAnnotationTests  {
           result = ReviewedAnnotationAPI.markStopReview(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
           assert 200 == result.code
 
-          result = ReviewedAnnotationAPI.markStartReview(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          result = ReviewedAnnotationAPI.addReviewAnnotation(annotation.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          assert 400 == result.code
+
+          result = ReviewedAnnotationAPI.markStopReview(image.id, true, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
           assert 200 == result.code
 
           result = ReviewedAnnotationAPI.addReviewAnnotation(annotation.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
           assert 200 == result.code
+
+          result = ReviewedAnnotationAPI.markStopReview(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          assert 200 == result.code
+
+          result = ReviewedAnnotationAPI.addReviewAnnotation(annotation.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          assert 400 == result.code
       }
 
     void testAddReviewForImageNotReviewed() {

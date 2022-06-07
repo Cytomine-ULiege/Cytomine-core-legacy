@@ -1,7 +1,7 @@
 package be.cytomine.api.ontology
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -147,7 +147,7 @@ class RestAnnotationDomainController extends RestController {
             @RestApiParam(name="group", type="long", paramType = RestApiParamType.QUERY, description = "(Optional) Get only annotation for this group id"),
             @RestApiParam(name="groups", type="list", paramType = RestApiParamType.QUERY, description = "(Optional) Get only annotation for these groups id"),
 //            @RestApiParam(name="hasGroups", type="boolean", paramType = RestApiParamType.QUERY, description = "(Optional) Get only annotations having groups"),
-    
+
             @RestApiParam(name="tags", type="list", paramType = RestApiParamType.QUERY, description = "(Optional) Get only annotation associated with these tags"),
             @RestApiParam(name="tag", type="long", paramType = RestApiParamType.QUERY, description = "(Optional) Get only annotation associated with this tag"),
             @RestApiParam(name="noTag", type="boolean", paramType = RestApiParamType.QUERY, description = "(Optional) Also get annotation with no tag"),
@@ -241,7 +241,7 @@ class RestAnnotationDomainController extends RestController {
         def annotation = AnnotationDomain.getAnnotationDomain(params.long("id"))
         if (annotation) {
             params.location = annotation.location
-            def result = imageServerService.crop(annotation.image.baseImage, params, false, true)
+            def result = imageServerService.crop(annotation, params, false, true)
             result.parameters.location = result.parameters.location.toString()
             responseSuccess(result)
         }
@@ -433,7 +433,7 @@ class RestAnnotationDomainController extends RestController {
             al.afterSlice = params.getLong('afterSlice')
             al.sliceDimension = params.sliceDimension
         }
-        
+
         // Links
         al.annotationGroup = params.getLong('group')
         def annotationGroups = params.get('groups')
@@ -638,8 +638,8 @@ class RestAnnotationDomainController extends RestController {
                 data.id = annotation.id
                 data.area = (int) Math.floor(annotation.area)
                 data.perimeter = (int) Math.floor(annotation.perimeter)
-                data.XCentroid = (int) Math.floor(annotation.x)
-                data.YCentroid = (int) Math.floor(annotation.y)
+                data.XCentroid = (int) Math.floor(annotation.centroid.x)
+                data.YCentroid = (int) Math.floor(annotation.centroid.y)
 
                 data.image = annotation.image
                 data.filename = annotation.originalfilename
@@ -1241,7 +1241,7 @@ class RestAnnotationDomainController extends RestController {
         if (coveringAnnotations.isEmpty()) return
 
         //Get the based annotation
-        UserAnnotation based = UserAnnotation.read(coveringAnnotations.first())
+        UserAnnotation based = userAnnotationService.read(coveringAnnotations.first())
 
         //Get the term of the based annotation, it will be the main term
         def basedTerms = based.termsId()

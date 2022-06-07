@@ -2,7 +2,6 @@ package be.cytomine.image
 
 import be.cytomine.command.AddCommand
 import be.cytomine.command.Command
-import be.cytomine.command.DeleteCommand
 import be.cytomine.command.EditCommand
 import be.cytomine.command.Transaction
 import be.cytomine.ontology.AnnotationIndex
@@ -10,16 +9,11 @@ import be.cytomine.ontology.AnnotationTrack
 import be.cytomine.project.Project
 import be.cytomine.security.SecUser
 import be.cytomine.utils.ModelService
-import be.cytomine.utils.SQLUtils
 import be.cytomine.utils.Task
 import grails.converters.JSON
-import groovy.sql.Sql
 import org.hibernate.FetchMode
 
-import java.nio.file.Paths
-
 import static org.springframework.security.acls.domain.BasePermission.READ
-import static org.springframework.security.acls.domain.BasePermission.WRITE
 
 class SliceInstanceService extends ModelService {
 
@@ -37,17 +31,19 @@ class SliceInstanceService extends ModelService {
         SliceInstance slice = SliceInstance.read(id)
         if (slice) {
             securityACLService.check(slice.container(), READ)
+            checkDeleted(slice)
         }
         slice
     }
 
-    def read(ImageInstance image, double c, double z, double t) {
+    def read(ImageInstance image, int c, int z, int t) {
         SliceInstance slice = SliceInstance.createCriteria().get {
             createAlias("baseSlice", "as")
             eq("image", image)
             eq("as.channel", c)
             eq("as.zStack", z)
             eq("as.time", t)
+            isNull("deleted")
         }
         if (slice) {
             securityACLService.check(slice.container(), READ)
@@ -55,16 +51,22 @@ class SliceInstanceService extends ModelService {
         slice
     }
 
-    def list(ImageInstance image) {
+    def list(ImageInstance image, String sortedProperty = null, String sortDirection = null, Long max  = 0, Long offset = 0, searchParameters = []) {
         securityACLService.check(image, READ)
-        SliceInstance.createCriteria().list {
-            createAlias("baseSlice", "as")
-            eq("image", image)
+        def validSearchParameters = getDomainAssociatedSearchParameters(SliceInstance, searchParameters)
+        Closure sorting = {
             order("as.time", "asc")
             order("as.zStack", "asc")
             order("as.channel", "asc")
-            fetchMode("baseSlice", FetchMode.JOIN)
         }
+
+        criteriaRequestWithPagination(SliceInstance, max, offset, {
+            createAlias("baseSlice", "as")
+            isNull("deleted")
+            eq("image", image)
+            fetchMode("baseSlice", FetchMode.JOIN)
+        }, validSearchParameters, sortedProperty, sortDirection, sorting)
+
     }
 
     def add(def json) {
@@ -91,7 +93,7 @@ class SliceInstanceService extends ModelService {
 
     def delete(SliceInstance slice, Transaction transaction = null, Task task = null, boolean printMessage = true) {
         securityACLService.check(slice.container(),READ)
-        securityACLService.checkisNotReadOnly(slice.container())
+        securityACLService.checkFullOrRestrictedForOwner(slice.container(), slice.image.user)
         SecUser currentUser = cytomineService.getCurrentUser()
         def jsonNewData = JSON.parse(slice.encodeAsJSON())
         log.debug jsonNewData

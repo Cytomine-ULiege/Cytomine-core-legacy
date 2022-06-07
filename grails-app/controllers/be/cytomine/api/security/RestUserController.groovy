@@ -1,7 +1,7 @@
 package be.cytomine.api.security
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -356,7 +356,7 @@ class RestUserController extends RestController {
     ])
     def lock() {
         SecUser user = SecUser.get(params.id)
-        response(secUserService.lock(user))
+        responseResult(secUserService.lock(user))
     }
 
     @RestApiMethod(description="Unlock an user")
@@ -365,7 +365,7 @@ class RestUserController extends RestController {
     ])
     def unlock() {
         SecUser user = SecUser.get(params.id)
-        response(secUserService.unlock(user))
+        responseResult(secUserService.unlock(user))
     }
 
 
@@ -510,7 +510,7 @@ class RestUserController extends RestController {
         users = User.findAllByIdInList(users)
 
         users.each { user ->
-            secUserService.deleteUserFromProject(user, project, true)
+            if(project.getPermissionInACL(project, user).contains(ADMINISTRATION.mask)) secUserService.deleteUserFromProject(user, project, true)
             def code = secUserService.deleteUserFromProject(user, project, false).status
             if(code != 200 && code != 201) {
                 errors << user.id
@@ -702,9 +702,9 @@ class RestUserController extends RestController {
         DateTime thirtySecondsAgo = new DateTime().minusSeconds(30)
         def result = db.lastUserPosition.aggregate(
                 [$match : [ project : project.id, created:[$gt:thirtySecondsAgo.toDate()]]],
-                [$project:[user:1,image:1,imageName:1,created:1]],
-                [$group : [_id : [ user: '$user', image: '$image',imageName: '$imageName'], "date":[$max:'$created']]],
-                [$group : [_id : [ user: '$_id.user'], "position":[$push: [id: '$_id.image',image: '$_id.image', filename: '$_id.imageName', originalFilename: '$_id.imageName', date: '$date']]]]
+                [$project:[user:1,image:1,slice:1,imageName:1,created:1]],
+                [$group : [_id : [ user: '$user', slice: '$slice'], "date":[$max:'$created'], image: [$first:'$image'],imageName: [$first:'$imageName']]],
+                [$group : [_id : [ user: '$_id.user'], "position":[$push: [id: '$_id.image',slice: '$_id.slice', image: '$image', filename: '$imageName', originalFilename: '$imageName', date: '$date']]]]
         )
 
         def usersWithPosition = []
@@ -844,9 +844,8 @@ class RestUserController extends RestController {
             def image = index >= 0 ? images[index]:null
 
 
-            boolean ldap = CASLdapUserDetailsService.isInLdap(user.username)
             def userInfo = [id : user.id, username : user.username, firstname : user.firstname, lastname : user.lastname, email: user.email,
-                        LDAP : ldap,lastImageId : image?.image, lastImageName : image?.imageName,
+                        lastImageId : image?.image, lastImageName : image?.imageName,
                         lastConnection : connection?.created, frequency : frequency?.frequency?: 0]
             results << userInfo
         }
@@ -856,8 +855,6 @@ class RestUserController extends RestController {
             results.sort { a,b->
                 if(field.equals("lastconnection")) {
                     (order)*(a.lastConnection <=>b.lastConnection)
-                } else if(field.equals("ldap")) {
-                    (order)*(a.ldap <=>b.ldap )
                 } else if(field.equals("frequency")) {
                     (order)*(a.frequency <=>b.frequency )
                 } else {
@@ -874,31 +871,6 @@ class RestUserController extends RestController {
         }
 
         responseSuccess(results)
-    }
-
-    def CASLdapUserDetailsService
-
-    @RestApiMethod(description="Add an user from the LDAP", listing = true)
-    @RestApiParams(params=[
-        @RestApiParam(name="username", type="long", paramType = RestApiParamType.QUERY, description = "The username in LDAP"),
-    ])
-    def addFromLDAP() {
-        log.info  "username = " + params.username  + " role = " + params.role
-        CASLdapUserDetailsService.loadUserByUsername(params.username)
-        def resp = SecUser.findByUsername(params.username)
-        log.info resp
-        responseSuccess(resp)
-    }
-
-    @RestApiMethod(description="Check if an user is in the LDAP", listing = true)
-    @RestApiParams(params=[
-            @RestApiParam(name="username", type="long", paramType = RestApiParamType.PATH, description = "The username in LDAP"),
-    ])
-    def isInLdap() {
-        def result = CASLdapUserDetailsService.isInLdap(params.username)
-        def returnArray = [:]
-        returnArray["result"] = result
-        responseSuccess(returnArray)
     }
 
     @RestApiMethod(description="Download a report (pdf, xls,...) with user listing from a specific project")

@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -74,7 +74,7 @@ class SoftwareTests  {
  
    void testUpdateSoftwareCorrect() {
        def software = BasicInstanceBuilder.getSoftware()
-       def data = UpdateData.createUpdateSet(software,[name: ["OLDNAME","NEWNAME"],serviceName : ["projectService","userAnnotationService"]])
+       def data = UpdateData.createUpdateSet(software,[name: ["OLDNAME","NEWNAME"],executeCommand : ["projectService","userAnnotationService"]])
        def resultBase = SoftwareAPI.update(software.id, data.postData,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
        assert 200==resultBase.code
        def json = JSON.parse(resultBase.data)

@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -47,7 +47,6 @@ class CustomUITests {
                 ontology: ["ROLE_USER","ROLE_ADMIN"],
                 storage : ["ROLE_USER","ROLE_ADMIN"],
                 activity : ["ROLE_USER","ROLE_ADMIN"],
-                feedback : ["ROLE_USER","ROLE_ADMIN"],
                 explore : ["ALL"],
                 admin : ["ROLE_ADMIN"],
                 help : ["ALL"]
@@ -72,7 +71,6 @@ class CustomUITests {
         assert false == json.ontology
         assert false == json.storage
         assert true == json.activity
-        assert false == json.feedback
         assert false == json.explore
         assert false == json.admin
         assert true == json.help
@@ -86,7 +84,6 @@ class CustomUITests {
         assert false == json.ontology
         assert true == json.storage
         assert true == json.activity
-        assert true == json.feedback
         assert true == json.explore
         assert false == json.admin
         assert true == json.help
@@ -100,7 +97,6 @@ class CustomUITests {
         assert true == json.ontology
         assert true == json.storage
         assert true == json.activity
-        assert true == json.feedback
         assert true == json.explore
         assert true == json.admin
         assert true == json.help

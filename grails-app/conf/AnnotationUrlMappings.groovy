@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -225,13 +225,30 @@ class AnnotationUrlMappings {
         /**
          * Tracking
          */
+        "/api/annotation_action.$format"(controller: "restAnnotationAction"){
+            action = [POST:"add"]
+        }
         "/api/annotationaction.$format"(controller: "restAnnotationAction"){
             action = [POST:"add"]
         }
+
+        "/api/imageinstance/$image/annotation_action.$format" (controller : "restAnnotationAction") {
+            action = [GET:"listByImage"]
+        }
         "/api/imageinstance/$image/annotationactions.$format" (controller : "restAnnotationAction") {
-            action = [GET:"list"]
+            action = [GET:"listByImage"]
         }
 
+        "/api/sliceinstance/$slice/annotation_action.$format" (controller : "restAnnotationAction") {
+            action = [GET:"listBySlice"]
+        }
+        "/api/sliceinstance/$slice/annotationactions.$format" (controller : "restAnnotationAction") {
+            action = [GET:"listBySlice"]
+        }
+
+        "/api/project/$project/annotation_action/count.$format"(controller: "restAnnotationAction"){
+            action = [GET:"countByProject"]
+        }
         "/api/project/$project/annotationaction/count.$format"(controller: "restAnnotationAction"){
             action = [GET:"countByProject"]
         }

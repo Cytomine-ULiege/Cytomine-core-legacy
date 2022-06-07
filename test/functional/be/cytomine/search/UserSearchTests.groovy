@@ -1,7 +1,7 @@
 package be.cytomine.search
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -70,6 +70,15 @@ class UserSearchTests {
         assert UserAPI.containsInJSONList(u1.id,json)
 
         searchParameters = [[operator : "ilike", field : "fullName", value:u2.lastname]]
+
+        result = UserAPI.searchAndList(searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert json.size == 1
+        assert UserAPI.containsInJSONList(u2.id,json)
+
+        searchParameters = [[operator : "ilike", field : "fullName", value:u2.username]]
 
         result = UserAPI.searchAndList(searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
@@ -202,6 +211,38 @@ class UserSearchTests {
         assert json.collection[0].containsKey("role")
         assert json.size == 2
 
+
+        searchParameters = [[operator : "in", field : "projectRole", value: "contributor"]]
+
+        result = UserAPI.searchAndList(project.id,"project","user", true, true, true, searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert json.collection[0].containsKey("role")
+        assert json.size == 1
+
+
+        searchParameters = [[operator : "in", field : "projectRole", value: "representative"]]
+
+        result = UserAPI.searchAndList(project.id,"project","user", true, true, true, searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert json.size == 0
+
+
+        def pur = BasicInstanceBuilder.getProjectRepresentativeUserNotExist()
+        pur.project = project
+        pur.user = u2
+        BasicInstanceBuilder.saveDomain(pur)
+        searchParameters = [[operator : "in", field : "projectRole", value: "representative"]]
+
+        result = UserAPI.searchAndList(project.id,"project","user", true, true, true, searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert json.collection[0].containsKey("role")
+        assert json.size == 1
     }
 
 
@@ -371,9 +412,8 @@ class UserSearchTests {
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
-        assert json.size == totalSize
-        Long size = totalSize
-        assert json.collection.size() == size
+        assert json.size <= totalSize // totalSize - users without role (creating in test)
+        assert json.collection.size() <= totalSize // totalSize - users without role (creating in test)
         Long id1 = json.collection[0].id
         Long id2 = json.collection[-1].id
 
@@ -381,7 +421,7 @@ class UserSearchTests {
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
-        assert json.size == size
+        assert json.size <= totalSize // totalSize - users without role (creating in test)
         assert json.collection.size() == 1
         assert json.collection[0].id == id1
 
@@ -389,7 +429,7 @@ class UserSearchTests {
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
-        assert json.size == size
+        assert json.size <= totalSize // totalSize - users without role (creating in test)
         assert json.collection.size() == 1
         assert json.collection[0].id != id1
         assert json.collection[0].role == "ROLE_SUPER_ADMIN"
@@ -403,26 +443,26 @@ class UserSearchTests {
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
         assert json.size == totalSize
-        size = totalSize
+        def size = totalSize
         assert json.collection.size() == size
-        id1 = json.collection[0].id
-        id2 = json.collection[-1].id
+        String origin1 = json.collection[0].origin
+        String origin2 = json.collection[-1].origin
 
         result = UserAPI.list( "origin", "asc", 1, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
-        assert json.size == size
+        assert json.size == totalSize
         assert json.collection.size() == 1
-        assert json.collection[0].id == id1
+        assert json.collection[0].origin == origin1
 
         result = UserAPI.list("origin", "desc", 1, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
-        assert json.size == size
+        assert json.size == totalSize
         assert json.collection.size() == 1
-        assert json.collection[0].id != id1
+        assert json.collection[0].origin == origin2
     }
 
     void testProjectUserSort(){

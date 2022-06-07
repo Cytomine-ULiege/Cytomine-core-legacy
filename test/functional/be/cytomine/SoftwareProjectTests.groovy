@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -115,6 +115,13 @@ class SoftwareProjectTests  {
         jsonSoftwareProject = jsonUpdate.toString()
         def result = SoftwareProjectAPI.create(jsonSoftwareProject, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 404 == result.code
+    }
+
+    void testAddSoftwareAlreadyLinkedToProject() {
+        SoftwareProject SoftwareProjectToAdd = BasicInstanceBuilder.getSoftwareProject()
+        BasicInstanceBuilder.saveDomain(SoftwareProjectToAdd)
+        def result = SoftwareProjectAPI.create(SoftwareProjectToAdd.encodeAsJSON(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 409 == result.code
     }
 
      void testDeleteSoftwareProject() {

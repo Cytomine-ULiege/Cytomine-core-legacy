@@ -1,11 +1,7 @@
 package be.cytomine.meta
 
-import be.cytomine.CytomineDomain
-
-import be.cytomine.AnnotationDomain
-
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -22,8 +18,8 @@ import be.cytomine.AnnotationDomain
 
 import be.cytomine.Exception.ObjectNotFoundException
 import be.cytomine.command.*
-import be.cytomine.meta.Description
 import be.cytomine.security.SecUser
+import be.cytomine.AnnotationDomain
 import be.cytomine.utils.ModelService
 import be.cytomine.utils.Task
 

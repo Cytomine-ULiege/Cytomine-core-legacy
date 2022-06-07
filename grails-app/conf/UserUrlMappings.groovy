@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -49,7 +49,7 @@ class UserUrlMappings {
             action = [POST:"createUserJob"]
         }
         "/api/userJob/$id.$format"(controller:"restUserJob"){
-            action = [GET:"showUserJob", PUT: "update"]
+            action = [GET:"showUserJob"]
         }
 
         "/api/group/$id/user.$format"(controller: "restUser"){
@@ -97,14 +97,6 @@ class UserUrlMappings {
         }
         "/api/storage/$id/user/$idUser.$format"(controller: "restUser"){
             action = [DELETE:"deleteUserFromStorage",POST:"addUserToStorage"]
-        }
-
-
-        "/api/ldap/user.$format"(controller:"restUser"){
-            action = [POST:"addFromLDAP"]
-        }
-        "/api/ldap/$username/user.$format"(controller:"restUser"){
-            action = [GET:"isInLdap"]
         }
 
 

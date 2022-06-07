@@ -1,7 +1,7 @@
 package be.cytomine.ontology
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -56,6 +56,31 @@ class AnnotationIndexService {
             request = "SELECT sum(count_reviewed_annotation)  \n" +
                     " FROM annotation_index \n" +
                     " WHERE slice_id = "+slice.id
+        }
+
+        long value = 0
+        def sql = new Sql(dataSource)
+        sql.eachRow(request) {
+            def val = it[0]
+            val? value = val : 0
+        }
+        try {
+            sql.close()
+        }catch (Exception e) {}
+        return value
+    }
+
+    def count(List<SliceInstance> slices, SecUser user) {
+        String request
+        String sliceIds = slices.collect { it.id }.join(',')
+        if (user) {
+            request = "SELECT count_annotation  \n" +
+                    " FROM annotation_index \n" +
+                    " WHERE slice_id IN (" + sliceIds + ") AND user_id = "+ user.id
+        } else {
+            request = "SELECT sum(count_reviewed_annotation)  \n" +
+                    " FROM annotation_index \n" +
+                    " WHERE slice_id IN (" + sliceIds + ") "
         }
 
         long value = 0

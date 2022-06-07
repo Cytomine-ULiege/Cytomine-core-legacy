@@ -1,7 +1,7 @@
 package be.cytomine.middleware
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -59,7 +59,7 @@ class AmqpQueueConfigInstance extends CytomineDomain implements Serializable{
         AmqpQueueConfigInstance.withNewSession {
             AmqpQueueConfigInstance amqpQueueConfigInstance = AmqpQueueConfigInstance.findByQueueAndConfig(queue, config)
             if(amqpQueueConfigInstance && (amqpQueueConfigInstance.id != id))
-                throw new AlreadyExistException("The configuration instance '" + name + "' already exists!")
+                throw new AlreadyExistException("The configuration instance '" + config.name + " for " + queue.name + "' already exists!")
         }
     }
 

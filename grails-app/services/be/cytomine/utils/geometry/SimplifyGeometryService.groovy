@@ -1,7 +1,7 @@
 package be.cytomine.utils.geometry
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -43,7 +43,7 @@ class SimplifyGeometryService {
      * Simplify form (limit point number)
      * Return simplify polygon and the rate used for simplification
      */
-    def simplifyPolygon(Geometry geometry, def minPoint = null, def maxPoint = null) {
+    def simplifyPolygon(Geometry geometry, Long minPoint = null, Long maxPoint = null) {
         // Fast response for simple geometries
         if (geometry.numPoints < 100)
             return [geometry: geometry, rate: 0.0d]
@@ -160,7 +160,6 @@ class SimplifyGeometryService {
         GeometryPrecisionReducer reducer = new GeometryPrecisionReducer(new PrecisionModel(scale))
         return reducer.reduce(geometry)
     }
-
 
     def simplifyPolygonTextSize(String location) {
         String result = location

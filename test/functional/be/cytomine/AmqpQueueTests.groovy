@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -133,7 +133,7 @@ class AmqpQueueTests {
 
 
     void testDeleteAmqpQueue() {
-        def amqpQueueToDelete = BasicInstanceBuilder.getAmqpQueue()
+        def amqpQueueToDelete = BasicInstanceBuilder.getAmqpQueueNotExist()
         assert amqpQueueToDelete.save(flush: true)!= null
         def idAmqpQueue = amqpQueueToDelete.id
         def result = AmqpQueueAPI.delete(idAmqpQueue, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)

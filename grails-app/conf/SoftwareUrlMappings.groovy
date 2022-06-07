@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -23,6 +23,12 @@ class SoftwareUrlMappings {
         }
         "/api/software/$id.$format"(controller:"restSoftware"){
             action = [GET:"show",PUT:"update", DELETE:"delete"]
+        }
+        "/api/software/upload"(controller:"restSoftware"){
+            action = [POST:"upload"]
+        }
+        "/api/software/$id/download"(controller:"restSoftware"){
+            action = [GET:"download"]
         }
         "/api/project/$id/software.$format"(controller:"restSoftware"){
             action = [GET: "listByProject"]

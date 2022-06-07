@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -212,7 +212,7 @@ class RetrievalProjectTests  {
 
     void testUpdateProjectRetrievalAddProject() {
         //project with AO=T
-        Project projectToAdd = BasicInstanceBuilder.getProject()
+        Project projectToAdd = BasicInstanceBuilder.getProjectNotExist()
         projectToAdd.retrievalAllOntology = false;
         projectToAdd.retrievalDisable = false;
         projectToAdd.retrievalProjects?.clear()
@@ -249,7 +249,7 @@ class RetrievalProjectTests  {
 
     void testUpdateProjectRetrievalRemoveProject() {
         //project with AO=T
-        Project projectToAdd = BasicInstanceBuilder.getProject()
+        Project projectToAdd = BasicInstanceBuilder.getProjectNotExist()
         projectToAdd.retrievalAllOntology = false;
         projectToAdd.retrievalDisable = false;
         projectToAdd.retrievalProjects?.clear()
@@ -287,7 +287,7 @@ class RetrievalProjectTests  {
 
     void testUpdateProjectRetrievalRemoveProjectAndDisableRetrieval() {
         //project with AO=T
-        Project projectToAdd = BasicInstanceBuilder.getProject()
+        Project projectToAdd = BasicInstanceBuilder.getProjectNotExist()
         projectToAdd.retrievalAllOntology = false;
         projectToAdd.retrievalDisable = false;
         projectToAdd.retrievalProjects?.clear()

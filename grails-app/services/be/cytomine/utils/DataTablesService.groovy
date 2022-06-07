@@ -1,7 +1,7 @@
 package be.cytomine.utils
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@ class DataTablesService {
     def securityACLService
     def currentRoleServiceProxy
 
+    @Deprecated
     def process(params, domain, restrictions, returnFields, project) {
         params.max = params['length'] ? params['length'] as int : 10;
         params.offset = params.start ? params.start as int : 0;
@@ -73,8 +74,6 @@ class DataTablesService {
                         data = it.baseImage.width
                     }else if(property.equals("height")) {
                         data = it.baseImage.height
-                    }else if(property.equals("resolution")) {
-                        data = it.baseImage.resolution
                     }else if(property.equals("magnification")) {
                         data = it.baseImage.magnification
                     }else {

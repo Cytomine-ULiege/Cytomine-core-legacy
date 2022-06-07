@@ -1,7 +1,7 @@
 package be.cytomine.api.image
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -32,12 +32,10 @@ import be.cytomine.security.SecUser
 import be.cytomine.sql.ReviewedAnnotationListing
 import be.cytomine.utils.GeometryUtils
 import com.vividsolutions.jts.geom.Geometry
-import com.vividsolutions.jts.geom.GeometryCollection
-import com.vividsolutions.jts.geom.GeometryFactory
 import com.vividsolutions.jts.io.WKTReader
-import com.vividsolutions.jts.io.WKTWriter
 import grails.converters.JSON
 import org.codehaus.groovy.grails.web.json.JSONObject
+import org.codehaus.groovy.grails.web.servlet.mvc.GrailsParameterMap
 import org.restapidoc.annotation.*
 import org.restapidoc.pojo.RestApiParamType
 import static org.springframework.security.acls.domain.BasePermission.READ
@@ -58,14 +56,11 @@ class RestImageInstanceController extends RestController {
     def annotationListingService
     def cytomineService
     def taskService
-    def annotationIndexService
-    def descriptionService
     def propertyService
     def securityACLService
-    def imageGroupService
     def imageServerService
     def statsService
-    def sampleHistogramService
+    def imageGroupService
 
     @RestApiMethod(description="Get an image instance")
     @RestApiParams(params=[
@@ -145,7 +140,6 @@ class RestImageInstanceController extends RestController {
             String sortDirection = params.order ?: "desc"
             def extended = [:]
             if(params.withLastActivity) extended.put("withLastActivity",params.withLastActivity)
-            if(params.tags) params."tag[in]" = params.tags // Hotfix to allow filtering by tags in (Python) client...
             def result
             if(extended.isEmpty()) {
                 result = imageInstanceService.list(project, sortColumn, sortDirection, searchParameters, params.long('max'), params.long('offset'), light, params.boolean('withImageGroup', false))
@@ -227,142 +221,49 @@ class RestImageInstanceController extends RestController {
     }
 
     def dataSource
-    /**
-     * Get all image id from project
-     */
-//    public def getInfo(String id) {
-//
-//        //better perf with sql request
-//        String request = "SELECT a.id, a.version,a.deleted FROM image_instance a WHERE id = $id"
-//        def data = []
-//        def sql = new Sql(dataSource)
-//        sql.eachRow(request) {
-//            data << it[0] + ", " + it[1] + ", " + it[2]
-//        }
-//        try {
-//            sql.close()
-//        }catch (Exception e) {}
-//        return data
-//    }
 
-//    @RestApiMethod(description="Copy image metadata (description, properties...) from an image to another one")
-//    @RestApiParams(params=[
-//            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The image that get the data"),
-//            @RestApiParam(name="based", type="long", paramType = RestApiParamType.QUERY, description = "The image source for the data")
-//    ])
-//    @RestApiResponseObject(objectIdentifier = "empty")
-//    def copyMetadata() {
-//        try {
-//            ImageInstance based = imageInstanceService.read(params.long('based'))
-//            ImageInstance image = imageInstanceService.read(params.long('id'))
-//            if(image && based) {
-//                securityACLService.checkIsAdminContainer(image.project,cytomineService.currentUser)
-//
-//                Description.findAllByDomainIdent(based.id).each { description ->
-//                    def json = JSON.parse(description.encodeAsJSON())
-//                    json.domainIdent = image.id
-//                    descriptionService.add(json)
-//                }
-//
-//                Property.findAllByDomainIdent(based.id).each { property ->
-//                    def json = JSON.parse(property.encodeAsJSON())
-//                    json.domainIdent = image.id
-//                    propertyService.add(json)
-//                }
-//
-//                responseSuccess([])
-//            } else if(!based) {
-//                responseNotFound("ImageInstance",params.based)
-//            }else if(!image) {
-//                responseNotFound("ImageInstance",params.id)
-//            }
-//        } catch (CytomineException e) {
-//            log.error(e)
-//            response([success: false, errors: e.msg], e.code)
-//        }
-//
-//    }
-
-    /**
-     * Check if an abstract image is already map with one or more projects
-     * If true, send an array with item {imageinstanceId,layerId,layerName,projectId, projectName, admin}
-     */
-//    @RestApiMethod(description="Get, for an image instance, all the project having the same abstract image with the same layer (user)", listing = true)
-//    @RestApiResponseObject(objectIdentifier =  "[project_sharing_same_image]")
-//    @RestApiParams(params=[
-//            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The image that get the data"),
-//            @RestApiParam(name="project", type="long", paramType = RestApiParamType.QUERY, description = "The image source for the data")
-//    ])
-//    def retrieveSameImageOtherProject() {
-//        try {
-//            ImageInstance image = imageInstanceService.read(params.long('id'))
-//            Project project = projectService.read(params.long('project'))
-//            if(image) {
-//                securityACLService.checkIsAdminContainer(image.project,cytomineService.currentUser)
-//                def layers =  imageInstanceService.getLayersFromAbstractImage(image.baseImage,image, projectService.list(cytomineService.currentUser).collect{it.id},secUserService.listUsers(image.project).collect{it.id},project)
-//                responseSuccess(layers)
-//            } else {
-//                responseNotFound("Abstract Image",params.id)
-//            }
-//        } catch (CytomineException e) {
-//            log.error(e)
-//            response([success: false, errors: e.msg], e.code)
-//        }
-//    }
-
-
-    /**
-     * Copy all annotation (and dedepency: term, description, property,..) to the new image
-     * Params must be &layers=IMAGEINSTANCE1_USER1,IMAGE_INSTANCE1_USER2,... which will add annotation
-     * from user/image from another project.
-     */
-//    @RestApiMethod(description="Copy all annotation (and term, desc, property,...) from an image to another image", listing = true)
-//    @RestApiResponseObject(objectIdentifier = "[copy_annotation_image]")
-//    @RestApiParams(params=[
-//            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The image that get the data"),
-//            @RestApiParam(name="task", type="long", paramType = RestApiParamType.QUERY, description = "(Optional) The id of task that will be update during the request processing"),
-//            @RestApiParam(name="giveMe", type="boolean", paramType = RestApiParamType.QUERY, description = "If true, copy all annotation on the current user layer. If false or not mentioned, copy all anotation on the same layer as the source image"),
-//            @RestApiParam(name="layers", type="list (x1_y1,x2_y2,...)", paramType = RestApiParamType.QUERY, description = "List of couple 'idimage_iduser'")
-//    ])
-//    def copyAnnotationFromSameAbstractImage() {
-//        try {
-//            ImageInstance image = imageInstanceService.read(params.long('id'))
-//            securityACLService.checkIsAdminContainer(image.project,cytomineService.currentUser)
-//            Task task = taskService.read(params.getLong("task"))
-//            Boolean giveMe = params.boolean("giveMe")
-//            log.info "task ${task} is find for id = ${params.getLong("task")}"
-//            def layers = params.layers? params.layers.split(",") : ""
-//            if(image && layers) {
-//                responseSuccess(imageInstanceService.copyLayers(image,layers,secUserService.listUsers(image.project).collect{it.id},task,cytomineService.currentUser,giveMe))
-//            } else {
-//                responseNotFound("Abstract Image",params.id)
-//            }
-//        } catch (CytomineException e) {
-//            log.error(e)
-//            response([success: false, errors: e.msg], e.code)
-//        }
-//    }
-
-
-    @RestApiMethod(description = "Compute histogram for the whole image")
-    @RestApiParams(params=[
-            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The image id")
-    ])
-    @RestApiResponseObject(objectIdentifier = "empty")
-    def extractHistogram() {
+    def histogram() {
         ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
-        sampleHistogramService.extractHistogram(imageInstance.baseImage)
-        responseSuccess([:])
+        if (imageInstance) {
+            def histogram = imageServerService.imageHistogram(
+                    imageInstance, params.int("nBins", 256)
+            )
+            responseSuccess(histogram)
+        } else {
+            responseNotFound("Image", params.id)
+        }
     }
 
-    @RestApiMethod(description = "Get histogram statistics for the whole image")
-    @RestApiParams(params=[
-            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The image id")
-    ])
-    @RestApiResponseObject(objectIdentifier = "empty")
-    def showHistogramStats() {
+    def histogramBounds() {
         ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
-        responseSuccess(sampleHistogramService.histogramStats(imageInstance.baseImage))
+        if (imageInstance) {
+            def histogramBounds = imageServerService.imageHistogramBounds(imageInstance)
+            responseSuccess(histogramBounds)
+        } else {
+            responseNotFound("Image", params.id)
+        }
+    }
+
+    def channelHistograms() {
+        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+        if (imageInstance) {
+            def histograms = imageServerService.channelHistograms(
+                    imageInstance, params.int("nBins", 256)
+            )
+            responseSuccess(histograms)
+        } else {
+            responseNotFound("Image", params.id)
+        }
+    }
+
+    def channelHistogramBounds() {
+        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+        if (imageInstance) {
+            def channelHistogramBounds = imageServerService.channelHistogramBounds(imageInstance)
+            responseSuccess(channelHistogramBounds)
+        } else {
+            responseNotFound("Image", params.id)
+        }
     }
 
     @RestApiMethod(description="Get a small image (thumb) for a specific image", extensions=["png", "jpg"])
@@ -388,8 +289,8 @@ class RestImageInstanceController extends RestController {
             parameters.contrast = params.double('contrast')
             parameters.gamma = params.double('gamma')
             parameters.bits = (params.bits == "max") ? "max" : params.int('bits')
-            parameters.refresh = params.boolean('refresh', false)
-            responseByteArray(imageServerService.thumb(imageInstance, parameters))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.thumb(imageInstance, parameters, etag))
         } else {
             responseNotFound("Image", params.id)
         }
@@ -417,7 +318,8 @@ class RestImageInstanceController extends RestController {
             parameters.contrast = params.double('contrast')
             parameters.gamma = params.double('gamma')
             parameters.bits = (params.bits == "max") ? "max" : params.int('bits')
-            responseByteArray(imageServerService.thumb(imageInstance, parameters))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.thumb(imageInstance, parameters, etag))
         } else {
             responseNotFound("Image", params.id)
         }
@@ -452,8 +354,9 @@ class RestImageInstanceController extends RestController {
             parameters.format = params.format
             parameters.label = params.label
             parameters.maxSize = params.int('maxSize', 256)
-            def associatedImage = imageServerService.label(imageInstance, parameters)
-            responseByteArray(associatedImage)
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            def associatedImage = imageServerService.label(imageInstance, parameters, etag)
+            responseImage(associatedImage)
         } else {
             responseNotFound("Image", params.id)
         }
@@ -462,23 +365,24 @@ class RestImageInstanceController extends RestController {
     def crop() {
         ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
         if (imageInstance) {
-            responseByteArray(imageServerService.crop(imageInstance, params))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.crop(imageInstance, params, false, false, etag))
         } else {
             responseNotFound("Image", params.id)
         }
 
     }
 
-    def windowUrl() {
-        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
-        if (imageInstance) {
-            String url = imageServerService.window(imageInstance.baseImage, params, true)
-            responseSuccess([url : url])
-        } else {
-            responseNotFound("Image", params.id)
-        }
-
-    }
+//    def windowUrl() {
+//        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+//        if (imageInstance) {
+//            String url = imageServerService.window(imageInstance.baseImage, params, true)
+//            responseSuccess([url : url])
+//        } else {
+//            responseNotFound("Image", params.id)
+//        }
+//
+//    }
 
     def window() {
         ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
@@ -502,39 +406,43 @@ class RestImageInstanceController extends RestController {
                         imageInstance.baseImage.getHeight() - y           //maxY
                 )
 
-                responseByteArray(imageServerService.profileImageProjection(cf, roiGeometry, params))
+                responseImage(imageServerService.profileImageProjection(cf, roiGeometry, params))
             }
-            if (params.mask || params.alphaMask || params.alphaMask || params.draw || params.type in ['draw', 'mask', 'alphaMask', 'alphamask'])
-                params.location = getWKTGeometry(imageInstance, params)
-            responseByteArray(imageServerService.window(imageInstance.baseImage, params, false))
+
+            def annotationType = imageServerService.checkType(params)
+            if (annotationType != 'crop') {
+                params.geometries = getWKTGeometry(imageInstance, params)
+            }
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.window(imageInstance, params, false, etag))
         } else {
             responseNotFound("Image", params.id)
         }
     }
 
-    def cameraUrl() {
-        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
-        if (imageInstance) {
-            params.withExterior = false
-            String url = imageServerService.window(imageInstance.baseImage, params, true)
-            responseSuccess([url : url])
-        } else {
-            responseNotFound("Image", params.id)
-        }
-    }
-
-    def camera() {
-        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
-        if (imageInstance) {
-            params.withExterior = false
-            responseByteArray(imageServerService.window(imageInstance.baseImage, params, false))
-        } else {
-            responseNotFound("Image", params.id)
-        }
-    }
+//    def cameraUrl() {
+//        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+//        if (imageInstance) {
+//            params.withExterior = false
+//            String url = imageServerService.window(imageInstance.baseImage, params, true)
+//            responseSuccess([url : url])
+//        } else {
+//            responseNotFound("Image", params.id)
+//        }
+//    }
+//
+//    def camera() {
+//        ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+//        if (imageInstance) {
+//            params.withExterior = false
+//            responseImage(imageServerService.window(imageInstance.baseImage, params, false))
+//        } else {
+//            responseNotFound("Image", params.id)
+//        }
+//    }
 
     //todo : move into a service
-    public String getWKTGeometry(ImageInstance imageInstance, params) {
+    public List<Geometry> getWKTGeometry(ImageInstance imageInstance, GrailsParameterMap params) {
         def geometries = []
         if (params.annotations && !params.reviewed) {
             def idAnnotations = params.annotations.split(',')
@@ -568,23 +476,10 @@ class RestImageInstanceController extends RestController {
             }
             List<Long> imageIDS = [imageInstance.id]
 
-            log.info params
-            //Create a geometry corresponding to the ROI of the request (x,y,w,h)
-            int x
-            int y
-            int w
-            int h
-            try {
-                x = params.int('topLeftX')
-                y = params.int('topLeftY')
-                w = params.int('width')
-                h = params.int('height')
-            }catch (Exception e) {
-                x = params.int('x')
-                y = params.int('y')
-                w = params.int('w')
-                h = params.int('h')
-            }
+            def x = params.int('x')
+            def y = params.int('y')
+            def w = params.int('w')
+            def h = params.int('h')
             Geometry roiGeometry = GeometryUtils.createBoundingBox(
                     x,                                      //minX
                     x + w,                                  //maxX
@@ -595,8 +490,10 @@ class RestImageInstanceController extends RestController {
 
             //Fetch annotations with the requested term on the request image
 
-            if (params.review) {
-                ReviewedAnnotationListing ral = new ReviewedAnnotationListing(project: imageInstance.getProject().id, terms: termsIDS, reviewUsers: userIDS, images:imageIDS, bbox:roiGeometry, columnToPrint:['basic','meta','wkt','term']  )
+            if (params.reviewed) {
+                ReviewedAnnotationListing ral = new ReviewedAnnotationListing(project: imageInstance.getProject().id,
+                        terms: termsIDS, reviewUsers: userIDS, images:imageIDS, bbox:roiGeometry,
+                        columnToPrint:['basic','meta','wkt','term']  )
                 def result = annotationListingService.listGeneric(ral)
                 log.info "annotations=${result.size()}"
                 geometries = result.collect {
@@ -610,18 +507,20 @@ class RestImageInstanceController extends RestController {
                 log.info "userIDS=${userIDS}"
                 Collection<UserAnnotation> annotations = userAnnotationService.list(imageInstance, roiGeometry, termsIDS, userIDS)
                 log.info "annotations=${annotations.size()}"
-                geometries = annotations.collect { geometry ->
-                    geometry.getLocation()
-                }
+                geometries = annotations.collect { it.location }
             }
         }
-        GeometryCollection geometryCollection = new GeometryCollection((Geometry[])geometries, new GeometryFactory())
-        return new WKTWriter().write(geometryCollection)
+        return geometries
     }
 
     def download() {
         ImageInstance imageInstance = imageInstanceService.read(params.long("id"))
+        securityACLService.check(imageInstance, READ)
         if (imageInstance) {
+            Project project = imageInstance.project
+            boolean canDownload = project.areImagesDownloadable
+            if(!canDownload) securityACLService.checkIsAdminContainer(project)
+
             String url = imageServerService.downloadUri(imageInstance.baseImage)
             redirect(url: url)
         } else {
@@ -665,7 +564,7 @@ class RestImageInstanceController extends RestController {
             bounds.put("width", [min : abstractImages.min{it.width}?.width, max : abstractImages.max{it.width}?.width])
             bounds.put("height", [min : abstractImages.min{it.height}?.height, max : abstractImages.max{it.height}?.height])
             bounds.put("magnification", [list : images.collect{it.magnification}.unique(), min : bounds["magnification"]?.min, max : bounds["magnification"]?.max])
-            bounds.put("resolution", [list : images.collect{it.physicalSizeX}.unique(), min : bounds["resolution"]?.min, max : bounds["resolution"]?.max])
+            bounds.put("resolution", [list : images.collect{it.physicalSizeX}.unique(), min : bounds["physicalSizeX"]?.min, max : bounds["physicalSizeX"]?.max])
             bounds.put("format", [list : abstractImages.collect{it?.uploadedFile?.contentType}.unique()])
             bounds.put("mimeType", [list : abstractImages.collect{it?.uploadedFile?.contentType}.unique()])
         }

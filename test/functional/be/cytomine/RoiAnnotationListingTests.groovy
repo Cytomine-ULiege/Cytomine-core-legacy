@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -68,7 +68,7 @@ class RoiAnnotationListingTests {
         expectedProp = ['showBasic', 'showImage']
         result = RoiAnnotationAPI.listByImage(dataSet.image.id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD,expectedProp)
         json = (JSON.parse(result.data))
-        checkForProperties(json.collection.get(0),['id','originalfilename'],['location'])
+        checkForProperties(json.collection.get(0),['id','originalFilename'],['location'])
 
         expectedProp = ['showWKT', 'hideWKT','hideBasic','hideMeta']
         result = RoiAnnotationAPI.listByImage(dataSet.image.id,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD,expectedProp)

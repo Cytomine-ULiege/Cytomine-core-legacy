@@ -1,7 +1,7 @@
 package be.cytomine.image
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -68,9 +68,6 @@ class ImageInstance extends CytomineDomain implements Serializable {
     @RestApiObjectField(description = "The image max zoom")
     Integer magnification
 
-    @RestApiObjectField(description = "The image resolution (microm per pixel)")
-    Double resolution
-
     @RestApiObjectField(description = "Physical size of a pixel along X axis", mandatory = false)
     Double physicalSizeX
 
@@ -104,7 +101,7 @@ class ImageInstance extends CytomineDomain implements Serializable {
             @RestApiObjectField(apiFieldName = "duration", description = "The N-dimensional image duration, in frames (T)", allowedType = "int", useForCreation = false, mandatory = false, defaultValue = "1"),
             @RestApiObjectField(apiFieldName = "channels", description = "The N-dimensional image channels (C)", allowedType = "int", useForCreation = false, mandatory = false, defaultValue = "1"),
             @RestApiObjectField(apiFieldName = "bitPerSample", description = "The number of bits per sample (color)", allowedType = "int", useForCreation = false, mandatory = false),
-            @RestApiObjectField(apiFieldName = "samplePerPixel", description = "The number of samples (colors) per pixel", allowedType = "int", useForCreation = false, mandatory = false),
+            @RestApiObjectField(apiFieldName = "samplePerPixel", description = "The number of samples per pixel", allowedType = "int", useForCreation = false, mandatory = false),
             @RestApiObjectField(apiFieldName = "colorspace", description = "The image colorspace", allowedType = "string", useForCreation = false, mandatory = false),
             @RestApiObjectField(apiFieldName = "preview", description = "URL to get image preview", allowedType = "string", useForCreation = false),
     ])
@@ -120,7 +117,6 @@ class ImageInstance extends CytomineDomain implements Serializable {
         reviewUser nullable: true
         instanceFilename nullable: true
         magnification nullable: true
-        resolution nullable: true
         physicalSizeX nullable: true
         physicalSizeY nullable: true
         physicalSizeZ nullable: true
@@ -193,7 +189,7 @@ class ImageInstance extends CytomineDomain implements Serializable {
      * @param domain Domain source for json value
      * @return Map with fields (keys) and their values
      */
-    static def getDataFromDomain(def image) {
+    static def getDataFromDomain(ImageInstance image) {
 
         def returnArray = CytomineDomain.getDataFromDomain(image)
         returnArray['baseImage'] = image?.baseImage?.id
@@ -213,6 +209,7 @@ class ImageInstance extends CytomineDomain implements Serializable {
         returnArray['depth'] = image?.baseImage?.depth // /!!\ Breaking API : image?.baseImage?.getZoomLevels()?.max
         returnArray['duration'] = image?.baseImage?.duration
         returnArray['channels'] = image?.baseImage?.channels
+        returnArray['apparentChannels'] = image?.baseImage?.apparentChannels
 
         returnArray['physicalSizeX'] = image?.physicalSizeX
         returnArray['physicalSizeY'] = image?.physicalSizeY
@@ -221,8 +218,8 @@ class ImageInstance extends CytomineDomain implements Serializable {
 
         returnArray['zoom'] = image?.baseImage?.getZoomLevels()
         returnArray['tileSize'] = image?.baseImage?.tileSize
+        returnArray['isVirtual'] = image?.baseImage?.isVirtual()
 
-        returnArray['resolution'] = image?.resolution
         returnArray['magnification'] = image?.magnification
         returnArray['bitPerSample'] = image?.baseImage?.bitPerSample
         returnArray['samplePerPixel'] = image?.baseImage?.samplePerPixel
@@ -240,7 +237,7 @@ class ImageInstance extends CytomineDomain implements Serializable {
 
         returnArray['thumb'] = UrlApi.getImageInstanceThumbUrlWithMaxSize(image?.id, 512)
         returnArray['preview'] = UrlApi.getImageInstanceThumbUrlWithMaxSize(image?.id, 1024)
-        returnArray['macroURL'] = UrlApi.getAssociatedImageInstance(image?.id, "macro", image?.baseImage?.uploadedFile?.contentType, 512)
+        returnArray['macroURL'] = UrlApi.getAssociatedImage(image, "macro", image?.baseImage?.uploadedFile?.contentType, 256)
         return returnArray
     }
 
@@ -294,13 +291,13 @@ class ImageInstance extends CytomineDomain implements Serializable {
 
     String getBlindOriginalFilename() {
         if (project?.blindMode)
-            return "[BLIND] ${baseImage?.id}"
+            return "${baseImage?.id}"
         return baseImage?.originalFilename
     }
 
     String getBlindInstanceFilename() {
         if (project?.blindMode)
-            return "[BLIND] ${id}"
+            return "${baseImage?.id}"
         else if (instanceFilename && instanceFilename?.trim() != '')
             return instanceFilename
         else

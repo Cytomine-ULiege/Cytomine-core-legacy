@@ -1,7 +1,7 @@
 package be.cytomine.test.http
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -52,22 +52,5 @@ class GroupAPI extends DomainAPI {
     static def delete(def id, String username, String password) {
         String URL = Infos.CYTOMINEURL + "api/group/" + id + ".json"
         return doDELETE(URL,username,password)
-    }
-
-    static def isInLDAP(Long id,String username, String password) {
-        String URL = Infos.CYTOMINEURL + "api/ldap/$id/group.json"
-        return doGET(URL, username, password)
-    }
-
-    static def createFromLDAP(String json,String username, String password) {
-        String URL = Infos.CYTOMINEURL + "api/ldap/group.json"
-        def result = doPOST(URL, json, username, password)
-        Long idGroup = JSON.parse(result.data)?.data?.group?.id
-        return [data: Group.get(idGroup).encodeAsJSON(), code: result.code]
-    }
-
-    static def resetFromLDAP(Long id,String username, String password) {
-        String URL = Infos.CYTOMINEURL + "api/ldap/$id/group.json"
-        return doPUT(URL, "", username, password)
     }
 }

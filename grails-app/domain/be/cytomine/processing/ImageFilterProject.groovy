@@ -1,7 +1,7 @@
 package be.cytomine.processing
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -94,6 +94,8 @@ class ImageFilterProject extends CytomineDomain implements Serializable {
         returnArray['imagingServer'] = domain?.imageFilter?.imagingServer?.url
         returnArray['baseUrl'] = domain?.imageFilter?.baseUrl
         returnArray['name'] = domain?.imageFilter?.name
+        returnArray['method'] = domain?.imageFilter?.method
+        returnArray['available'] = domain?.imageFilter?.available
         return returnArray
     }
 

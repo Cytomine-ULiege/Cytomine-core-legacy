@@ -1,7 +1,7 @@
 package be.cytomine.test.http
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -55,7 +55,7 @@ class TagDomainAssociationAPI extends DomainAPI {
 
     static def listByDomain(CytomineDomain domain, String username, String password) {
         String URL = Infos.CYTOMINEURL + "api/domain/"
-        // TODO when RESTE normalization replace the switch by domain.getClass().simpleName converted to snake case
+        // TODO when REST normalization replace the switch by domain.getClass().simpleName converted to snake case
         switch (domain.getClass()){
             case ImageInstance :
             case Project :

@@ -1,7 +1,7 @@
 package be.cytomine.api.image
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -63,7 +63,7 @@ class RestUploadedFileController extends RestController {
             def allowedSearchParameters = [
                     [field: "originalFilename", allowedOperators: equalsAndLikeAndIlikeOperators]
             ]
-            Boolean withTreeDetails = params.boolean('withTreeDetails', false)
+            Boolean withTreeDetails = params.boolean('withTreeDetails', true)
             uploadedFiles = uploadedFileService.listWithDetails((User) cytomineService.getCurrentUser(), getSearchParameters(allowedSearchParameters), params.sort, params.order, withTreeDetails)
         } else if (params.all) {
             def result = uploadedFileService.list()

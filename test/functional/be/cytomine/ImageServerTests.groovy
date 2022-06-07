@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -194,13 +194,13 @@ class ImageServerTests {
 
 
 
-
+/*
     void testGetWindowUrl() {
         ImageInstance imageInstance = BasicInstanceBuilder.initImage()
         def result = ImageServerAPI.windowUrl(imageInstance.id,20000,30000,300,300,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert result.code == 200
     }
-/*
+
     void testGetWindow() {
         ImageInstance imageInstance = BasicInstanceBuilder.initImage()
         def result = ImageServerAPI.window(imageInstance.id,20000,30000,300,300,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)

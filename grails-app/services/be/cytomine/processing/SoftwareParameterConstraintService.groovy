@@ -1,7 +1,7 @@
 package be.cytomine.processing
 
 /*
- * Copyright (c) 2009-2018. Authors: see NOTICE file.
+ * Copyright (c) 2009-2022. Authors: see NOTICE file.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -92,6 +92,11 @@ class SoftwareParameterConstraintService extends ModelService {
     }
 
     def evaluate(SoftwareParameterConstraint domain, def parameterValue) {
+
+        if (parameterValue.contains("\"") || parameterValue.contains(";")) {
+            throw new SoftwareParameterConstraintException("\" and ; are unauthorized characters")
+        }
+
         ParameterConstraint currentParameterConstraint = domain.parameterConstraint
         SoftwareParameter currentSoftwareParameter = domain.softwareParameter
 

@@ -3,7 +3,7 @@ package be.cytomine.api.meta
 import be.cytomine.Exception.ObjectNotFoundException
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -82,17 +82,4 @@ class RestConfigurationController extends RestController {
         def result = configurationService.delete(config)
         responseResult(result)
     }
-
-    @RestApiMethod(description="Get the boolean LDAP enabled")
-    def ldap() {
-
-        def data = [:]
-        data['enabled'] = grailsApplication.config.grails.plugin.springsecurity.ldap.active
-
-        withFormat {
-            json { render data as JSON }
-            xml { render data as XML}
-        }
-    }
-
 }

@@ -1,7 +1,7 @@
 package be.cytomine.api.project
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -244,6 +244,7 @@ class RestProjectController extends RestController {
         boolean creator = params.getBoolean('creator')
         boolean admins = params.getBoolean('admin')
         boolean users = params.getBoolean('user')
+        securityACLService.checkIsSameUser(user,cytomineService.currentUser)
         if(!user) {
             responseNotFound("User", params.id)
         } else if(creator) {

@@ -1,7 +1,7 @@
 package be.cytomine.job
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@ package be.cytomine.job
 */
 
 import be.cytomine.security.SecUser
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * Cytomine
@@ -30,6 +31,7 @@ class GenerateMissingKeysJob {
         simple name: 'generateMissingKeysJob', startDelay: 1000, repeatInterval: 60000*60
     }
 
+    @Transactional
     def execute() {
         Collection<SecUser> secUsers = SecUser.findAllByPrivateKeyIsNullOrPublicKeyIsNull()
         secUsers?.each { user ->

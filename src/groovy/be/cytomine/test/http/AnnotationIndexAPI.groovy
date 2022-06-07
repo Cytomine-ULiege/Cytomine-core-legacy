@@ -1,7 +1,7 @@
 package be.cytomine.test.http
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -25,8 +25,8 @@ import be.cytomine.test.Infos
  */
 class AnnotationIndexAPI extends DomainAPI {
 
-    static def listByImage(Long id, String username, String password) {
-        String URL = Infos.CYTOMINEURL + "api/imageinstance/" + id + "/annotationindex.json"
+    static def listBySlice(Long id, String username, String password) {
+        String URL = Infos.CYTOMINEURL + "api/sliceinstance/" + id + "/annotationindex.json"
         return doGET(URL, username, password)
     }
 

@@ -1,7 +1,7 @@
 package be.cytomine.test.http
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -170,7 +170,7 @@ class UserAPI extends DomainAPI {
     static def create(String json, String username, String password) {
         JSONElement jsonWithPassword = JSON.parse(json)
         if(jsonWithPassword.password==null || jsonWithPassword.password.toString()=="null") {
-            jsonWithPassword.password = "toto"
+            jsonWithPassword.password = "defaultPassword"
             jsonWithPassword.oldPassword = password
         }
         String URL = Infos.CYTOMINEURL + "api/user.json"
@@ -231,11 +231,6 @@ class UserAPI extends DomainAPI {
 //        String URL = Infos.CYTOMINEURL + "custom-ui/project/${idProject}/flag.json"
 //        return doGET(URL,username, password)
 //    }
-
-    static def isInLDAP(String usernameToAsk,String username, String password) {
-        String URL = Infos.CYTOMINEURL + "api/ldap/${usernameToAsk}/user.json"
-        return doGET(URL, username, password)
-    }
 
     static def listUsersWithLastActivity(Long idProject, Long max = 0, Long offset = 0, String username, String password) {
         String URL = Infos.CYTOMINEURL + "api/project/${idProject}/usersActivity.json?max=$max&offset=$offset"

@@ -1,10 +1,7 @@
 package be.cytomine.meta
 
-import be.cytomine.Exception.ServerException
-import be.cytomine.command.AddCommand
-
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -22,11 +19,12 @@ import be.cytomine.command.AddCommand
 import be.cytomine.command.Command
 import be.cytomine.command.DeleteCommand
 import be.cytomine.command.Transaction
-import be.cytomine.meta.AttachedFile
 import be.cytomine.security.SecUser
 import be.cytomine.utils.ModelService
 import be.cytomine.utils.Task
 import org.springframework.web.multipart.MultipartFile
+import be.cytomine.Exception.ServerException
+import be.cytomine.command.AddCommand
 
 class AttachedFileService extends ModelService {
 

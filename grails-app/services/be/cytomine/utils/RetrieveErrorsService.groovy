@@ -1,7 +1,7 @@
 package be.cytomine.utils
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -26,7 +26,7 @@ class RetrieveErrorsService {
             if (domainClass.clazz.name.contains("be.cytomine")) {//only add it to the domains in my plugin
 
                 domainClass.metaClass.retrieveErrors = {
-                    def list = delegate?.errors?.allErrors?.collect {messageSource.getMessage(it, null)}
+                    def list = delegate?.errors?.allErrors?.collect {messageSource.getMessage(it, Locale.ENGLISH)}
                     return list?.join('\n')
                 }
             }

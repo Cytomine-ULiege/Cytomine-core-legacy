@@ -1,7 +1,7 @@
 package be.cytomine.search
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -108,6 +108,15 @@ class JobSearchTests {
         assert json.size == 1
         assert JobAPI.containsInJSONList(j1.id,json)
 
+
+        searchParameters = [[operator : "in", field : "username", value:"admin,admin"]]
+
+        result = JobAPI.listBySoftwareAndProject(j1.software.id,j1.project.id, 0, 0, searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert json.size == 1
+        assert JobAPI.containsInJSONList(j1.id,json)
     }
 
 

@@ -1,7 +1,7 @@
 package be.cytomine.ontology
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -363,20 +363,10 @@ class ReviewedAnnotationService extends ModelService {
         annotation.terms?.clear()
     }
 
-    def deleteDependentProperty(ReviewedAnnotation ra, Transaction transaction, Task task = null) {
-        Property.findAllByDomainIdent(ra.id).each {
-            propertyService.delete(it,transaction,null,false)
-        }
-
-    }
-
     def annotationLinkService
     def deleteDependentAnnotationLink(ReviewedAnnotation ua, Transaction transaction, Task task = null) {
         AnnotationLink.findAllByAnnotationIdent(ua.id).each {
             annotationLinkService.delete(it, transaction, task)
         }
     }
-
-
-
 }

@@ -1,7 +1,7 @@
 package be.cytomine.processing
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -91,8 +91,7 @@ class Job extends CytomineDomain  {
     @RestApiObjectField(description = "Flag to see if data generate by this job are deleted",mandatory = false)
     boolean dataDeleted = false
 
-    @RestApiObjectField(description = "Flag to star an interesting job", mandatory =
-    false)
+    @RestApiObjectField(description = "Flag to star an interesting job", mandatory = false)
     Boolean favorite = false
 
     @RestApiObjectFields(params=[
@@ -174,6 +173,7 @@ class Job extends CytomineDomain  {
         returnArray['processingServer'] = domain?.processingServer?.id
         returnArray['software'] = domain?.software?.id
         returnArray['softwareName'] = domain?.software?.fullName()
+        returnArray['name'] = returnArray['softwareName']+" : "+returnArray['number']
         returnArray['rate'] = domain?.rate
         returnArray['dataDeleted'] = domain?.dataDeleted
         returnArray['favorite'] = domain?.favorite

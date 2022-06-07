@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -144,6 +144,7 @@ class SharedAnnotationTests  {
         sharedAnnotation.annotationIdent = idAnnotation
 
         json = JSON.parse((String)sharedAnnotation.encodeAsJSON())
+        json.subject = "subject for test mail"
 
         result = AnnotationCommentAPI.create(sharedAnnotation.annotationIdent,sharedAnnotation.annotationClassName,json.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
@@ -170,6 +171,7 @@ class SharedAnnotationTests  {
         sharedAnnotation.annotationIdent = idAnnotation
 
         json = JSON.parse((String)sharedAnnotation.encodeAsJSON())
+        json.subject = "subject for test mail"
 
         result = AnnotationCommentAPI.create(sharedAnnotation.annotationIdent,sharedAnnotation.annotationClassName,json.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code

@@ -1,6 +1,6 @@
 package be.cytomine.security
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -26,7 +26,7 @@ class ImageGroupSecurityTests extends SecurityTestsAbstract{
 
 
     void testImageGroupSecurityForProjectUser() {
-
+/*
         //Get user1
         User user1 = getUser1()
         User user2 = getUser2()
@@ -61,7 +61,7 @@ class ImageGroupSecurityTests extends SecurityTestsAbstract{
         //project.mode = Project.EditingMode.CLASSIC
         //BasicInstanceBuilder.saveDomain(project)
         //assert (200 == ImageGroupAPI.delete(idImageGroup,SecurityTestsAbstract.USERNAME2,SecurityTestsAbstract.PASSWORD2).code)
-
+*/
     }
 
 

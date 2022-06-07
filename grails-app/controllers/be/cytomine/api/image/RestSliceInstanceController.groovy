@@ -1,7 +1,7 @@
 package be.cytomine.api.image
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -41,15 +41,17 @@ class RestSliceInstanceController extends RestController {
     def sliceInstanceService
     def imageServerService
     def abstractImageService
+    def imageInstanceService
 
     @RestApiMethod(description = "Get all slice instances for the given image instance", listing = true)
     @RestApiParams(params = [
             @RestApiParam(name = "id", type = "long", paramType = RestApiParamType.PATH, description = "The image instance id"),
     ])
     def listByImageInstance() {
-        ImageInstance image = ImageInstance.read(params.long("id"))
+        ImageInstance image = imageInstanceService.read(params.long('id'))
         if (image) {
-            responseSuccess(sliceInstanceService.list(image))
+            def result = sliceInstanceService.list(image, null, null, params.long('max'), params.long('offset'))
+            responseSuccess([collection : result.data, size : result.total, offset: result.offset, perPage: result.perPage, totalPages: result.totalPages])
         }
         else {
             responseNotFound("SliceInstance", "ImageInstance", params.id)
@@ -77,10 +79,10 @@ class RestSliceInstanceController extends RestController {
             @RestApiParam(name="channel", type="double", paramType = RestApiParamType.PATH, description = "The channel coordinate"),
     ])
     def getByImageInstanceAndCoordinates() {
-        ImageInstance image = abstractImageService.read(params.long('id'))
+        ImageInstance image = imageInstanceService.read(params.long('id'))
         if (image) {
-            SliceInstance sliceInstance = sliceInstanceService.read(image, params.double('channel'),
-                    params.double('zStack'), params.double('time'))
+            SliceInstance sliceInstance = sliceInstanceService.read(image, params.int('channel'),
+                    params.int('zStack'), params.int('time'))
             if (sliceInstance) {
                 responseSuccess(sliceInstance)
             } else {
@@ -136,8 +138,8 @@ class RestSliceInstanceController extends RestController {
             parameters.contrast = params.double('contrast')
             parameters.gamma = params.double('gamma')
             parameters.bits = (params.bits == "max") ? "max" : params.int('bits')
-            parameters.refresh = params.boolean('refresh', false)
-            responseByteArray(imageServerService.thumb(sliceInstance, parameters))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.thumb(sliceInstance, parameters, etag))
         } else {
             responseNotFound("SliceInstance", params.id)
         }
@@ -146,53 +148,57 @@ class RestSliceInstanceController extends RestController {
     def crop() {
         SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
         if (sliceInstance) {
-            responseByteArray(imageServerService.crop(sliceInstance, params))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.crop(sliceInstance, params, false, false, etag))
         } else {
             responseNotFound("SliceInstance", params.id)
         }
     }
 
-    def windowUrl() {
-        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
-        if (sliceInstance) {
-            String url = imageServerService.window(sliceInstance, params, true)
-            responseSuccess([url : url])
-        } else {
-            responseNotFound("SliceInstance", params.id)
-        }
-    }
+//    def windowUrl() {
+//        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
+//        if (sliceInstance) {
+//            String url = imageServerService.window(sliceInstance, params, true)
+//            responseSuccess([url : url])
+//        } else {
+//            responseNotFound("SliceInstance", params.id)
+//        }
+//    }
 
     def window() {
         SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
         if (sliceInstance) {
-            if (params.mask || params.alphaMask || params.alphaMask || params.draw || params.type in ['draw', 'mask', 'alphaMask', 'alphamask'])
-                params.location = getWKTGeometry(sliceInstance, params)
-            responseByteArray(imageServerService.window(sliceInstance, params, false))
+            def annotationType = imageServerService.checkType(params)
+            if (annotationType != 'crop') {
+                params.geometries = getWKTGeometry(sliceInstance, params)
+            }
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.window(sliceInstance, params, false, etag))
         } else {
             responseNotFound("SliceInstance", params.id)
         }
     }
 
-    def cameraUrl() {
-        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
-        if (sliceInstance) {
-            params.withExterior = false
-            String url = imageServerService.window(sliceInstance, params, true)
-            responseSuccess([url : url])
-        } else {
-            responseNotFound("SliceInstance", params.id)
-        }
-    }
-
-    def camera() {
-        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
-        if (sliceInstance) {
-            params.withExterior = false
-            responseByteArray(imageServerService.window(sliceInstance, params, false))
-        } else {
-            responseNotFound("SliceInstance", params.id)
-        }
-    }
+//    def cameraUrl() {
+//        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
+//        if (sliceInstance) {
+//            params.withExterior = false
+//            String url = imageServerService.window(sliceInstance, params, true)
+//            responseSuccess([url : url])
+//        } else {
+//            responseNotFound("SliceInstance", params.id)
+//        }
+//    }
+//
+//    def camera() {
+//        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
+//        if (sliceInstance) {
+//            params.withExterior = false
+//            responseImage(imageServerService.window(sliceInstance, params, false))
+//        } else {
+//            responseNotFound("SliceInstance", params.id)
+//        }
+//    }
 
     //todo : move into a service
     def userAnnotationService
@@ -200,7 +206,7 @@ class RestSliceInstanceController extends RestController {
     def termService
     def secUserService
     def annotationListingService
-    public String getWKTGeometry(SliceInstance sliceInstance, params) {
+    public List<Geometry> getWKTGeometry(SliceInstance sliceInstance, params) {
         def geometries = []
         if (params.annotations && !params.reviewed) {
             def idAnnotations = params.annotations.split(',')
@@ -235,23 +241,10 @@ class RestSliceInstanceController extends RestController {
             }
             List<Long> sliceIDS = [sliceInstance.id]
 
-            log.info params
-            //Create a geometry corresponding to the ROI of the request (x,y,w,h)
-            int x
-            int y
-            int w
-            int h
-            try {
-                x = params.int('topLeftX')
-                y = params.int('topLeftY')
-                w = params.int('width')
-                h = params.int('height')
-            }catch (Exception e) {
-                x = params.int('x')
-                y = params.int('y')
-                w = params.int('w')
-                h = params.int('h')
-            }
+            def x = params.int('x')
+            def y = params.int('y')
+            def w = params.int('w')
+            def h = params.int('h')
             Geometry roiGeometry = GeometryUtils.createBoundingBox(
                     x,                                      //minX
                     x + w,                                  //maxX
@@ -278,13 +271,10 @@ class RestSliceInstanceController extends RestController {
                 log.info "userIDS=${userIDS}"
                 Collection<UserAnnotation> annotations = userAnnotationService.list(sliceInstance, roiGeometry, termsIDS, userIDS)
                 log.info "annotations=${annotations.size()}"
-                geometries = annotations.collect { geometry ->
-                    geometry.getLocation()
-                }
+                geometries = annotations.collect { it.location }
             }
         }
-        GeometryCollection geometryCollection = new GeometryCollection((Geometry[])geometries, new GeometryFactory())
-        return new WKTWriter().write(geometryCollection)
+        return geometries
     }
 
 //    def download() {
@@ -297,4 +287,49 @@ class RestSliceInstanceController extends RestController {
 //            responseNotFound("SliceInstance", params.id)
 //        }
 //    }
+
+
+    def histogram() {
+        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
+        if (sliceInstance) {
+            def histogram = imageServerService.planeHistograms(
+                    sliceInstance, params.int("nBins", 256), false
+            )
+            responseSuccess(histogram)
+        } else {
+            responseNotFound("Image", params.id)
+        }
+    }
+
+    def histogramBounds() {
+        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
+        if (sliceInstance) {
+            def histogramBounds = imageServerService.planeHistogramBounds(sliceInstance, false)
+            responseSuccess(histogramBounds)
+        } else {
+            responseNotFound("Image", params.id)
+        }
+    }
+
+    def channelHistograms() {
+        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
+        if (sliceInstance) {
+            def histograms = imageServerService.planeHistograms(
+                    sliceInstance, params.int("nBins", 256), true
+            )
+            responseSuccess(histograms)
+        } else {
+            responseNotFound("Image", params.id)
+        }
+    }
+
+    def channelHistogramBounds() {
+        SliceInstance sliceInstance = sliceInstanceService.read(params.long("id"))
+        if (sliceInstance) {
+            def channelHistogramBounds = imageServerService.planeHistogramBounds(sliceInstance, true)
+            responseSuccess(channelHistogramBounds)
+        } else {
+            responseNotFound("Image", params.id)
+        }
+    }
 }

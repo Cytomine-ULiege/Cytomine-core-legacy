@@ -1,7 +1,7 @@
 package be.cytomine.search
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -70,12 +70,12 @@ class ImageInstanceSearchTests {
     void testGetSearch(){
         Project project = BasicInstanceBuilder.getProjectNotExist(true)
         project.blindMode = true
-        project.save(true)
+        BasicInstanceBuilder.saveDomain(project)
 
         ImageInstance img1 = BasicInstanceBuilder.getImageInstanceNotExist(project, true)
         img1.baseImage.width = 499
         img1.setInstanceFilename("TEST")
-        img1.save(flush: true)
+        BasicInstanceBuilder.saveDomain(img1)
         img1 = img1.refresh()
         BasicInstanceBuilder.getUserAnnotationNotExist(img1.project, img1, true)
         ImageInstance img2 = BasicInstanceBuilder.getImageInstanceNotExist(project, true)
@@ -120,6 +120,15 @@ class ImageInstanceSearchTests {
         assert json.collection instanceof JSONArray
         assert json.size == 0
 
+        searchParameters = [[operator : "equals", field : "baseImage", value:img1.getBaseImage().id]]
+
+        result = ImageInstanceAPI.listByProject(project.id, 0,0, searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        json = JSON.parse(result.data)
+        assert json.collection instanceof JSONArray
+        assert json.size > 0
+        assert json.collection.collect{it.baseImage}.every{it == img1.getBaseImage().id}
+
         searchParameters = [[operator : "ilike", field : "name", value:img1.getInstanceFilename()]]
 
         result = ImageInstanceAPI.listByProject(project.id, 0,0, searchParameters, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
@@ -152,7 +161,7 @@ class ImageInstanceSearchTests {
 
 
         project.blindMode = false
-        project.save(true)
+        BasicInstanceBuilder.saveDomain(project)
 
         result = ImageInstanceAPI.listByProject(project.id, 0,0, searchParameters, Infos.ADMINLOGIN, Infos.ADMINPASSWORD)
         assert 200 == result.code
@@ -301,9 +310,11 @@ class ImageInstanceSearchTests {
         BasicInstanceBuilder.getUserAnnotationNotExist(img1.project, img1, true)
         BasicInstanceBuilder.getImageInstanceNotExist(project, true)
 
-        ProjectAPI.addAdminProject(project.id, BasicInstanceBuilder.getUser1().id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        def user = BasicInstanceBuilder.getUser(BasicInstanceBuilder.getRandomString(), BasicInstanceBuilder.getRandomString())
 
-        def result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser1().id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        ProjectAPI.addAdminProject(project.id, user.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+
+        def result = ImageInstanceAPI.listByUser(user.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         def json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
@@ -311,7 +322,7 @@ class ImageInstanceSearchTests {
 
         def searchParameters = [[operator : "lte", field : "width", value:500], [operator : "lte", field : "numberOfAnnotations", value:1000]]
 
-        result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser1().id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        result = ImageInstanceAPI.listByUser(user.id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
@@ -320,7 +331,7 @@ class ImageInstanceSearchTests {
 
         searchParameters = [[operator : "gte", field : "numberOfAnnotations", value:1]]
 
-        result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser1().id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        result = ImageInstanceAPI.listByUser(user.id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
@@ -330,18 +341,19 @@ class ImageInstanceSearchTests {
 
         searchParameters = [[operator : "ilike", field : "name", value:img1.getInstanceFilename()]]
 
-        result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser1().id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        result = ImageInstanceAPI.listByUser(user.id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
         assert json.collection.size() == 1
         assert ImageInstanceAPI.containsInJSONList(img1.id,json)
 
-        ProjectAPI.addUserProject(project.id, BasicInstanceBuilder.getUser2().id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        def user2 = BasicInstanceBuilder.getUser(BasicInstanceBuilder.getRandomString(), BasicInstanceBuilder.getRandomString())
+        ProjectAPI.addUserProject(project.id, user2.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
 
         searchParameters = [[operator : "ilike", field : "name", value:img1.getInstanceFilename()]]
 
-        result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser2().id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        result = ImageInstanceAPI.listByUser(user2.id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
@@ -350,34 +362,32 @@ class ImageInstanceSearchTests {
         assert json.collection[0].blindedName instanceof JSONObject.Null
 
         project.blindMode = true
-        project.save(true)
+        project = project.save(validate: true, flush: true)
 
         searchParameters = [[operator : "ilike", field : "name", value:img1.getInstanceFilename()]]
 
-        result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser2().id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        result = ImageInstanceAPI.listByUser(user2.id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
         assert !ImageInstanceAPI.containsInJSONList(img1.id,json)
 
-        result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser1().id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        result = ImageInstanceAPI.listByUser(user.id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
         assert ImageInstanceAPI.containsInJSONList(img1.id,json)
 
-        searchParameters = [[operator : "ilike", field : "name", value:img1.getFileName()]]
+        searchParameters = [[operator : "ilike", field : "name", value:img1.getBlindInstanceFilename()]]
 
-        result = ImageInstanceAPI.listByUser(BasicInstanceBuilder.getUser2().id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        result = ImageInstanceAPI.listByUser(user2.id, searchParameters, 0, 0, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
         assert json.collection.size() == 1
         assert ImageInstanceAPI.containsInJSONList(img1.id,json)
-
+        println "project.blindMode : ${project.blindMode}"
         assert json.collection[0].blindedName == json.collection[0].baseImage.toString()
-
-
     }
 
 

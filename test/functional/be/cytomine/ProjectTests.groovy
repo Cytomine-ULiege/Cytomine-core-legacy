@@ -1,7 +1,7 @@
 package be.cytomine
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -210,7 +210,7 @@ class ProjectTests  {
 
     void testEditProjectCorrect() {
 
-        def project = BasicInstanceBuilder.getProject()
+        def project = BasicInstanceBuilder.getProjectNotExist(true)
         def data = UpdateData.createUpdateSet(project,[name: ["OLDNAME","NEWNAME"]])
 
         def result = ProjectAPI.update(project.id, data.postData,Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
@@ -714,14 +714,15 @@ class ProjectTests  {
         assert 200 == result.code
         def json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
-        assert json.collection[0].instanceFilename == image.instanceFilename
+        assert json.collection[0].instanceFilename == image.getBlindInstanceFilename()
+
         assert json.collection[0].blindedName instanceof JSONObject.Null
 
         result = ImageInstanceAPI.show(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
 
-        assert json.instanceFilename == image.instanceFilename
+        assert json.instanceFilename == image.getBlindInstanceFilename()
         assert json.blindedName instanceof JSONObject.Null
 
         project.blindMode = true
@@ -731,14 +732,14 @@ class ProjectTests  {
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json.collection instanceof JSONArray
-        assert json.collection[0].instanceFilename == image.instanceFilename
+        assert json.collection[0].instanceFilename == image.getBlindInstanceFilename()
         assert !(json.collection[0].blindedName instanceof JSONObject.Null)
 
         result = ImageInstanceAPI.show(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
 
-        assert json.instanceFilename == image.instanceFilename
+        assert json.instanceFilename == image.getBlindInstanceFilename()
         assert !(json.blindedName instanceof JSONObject.Null)
 
 

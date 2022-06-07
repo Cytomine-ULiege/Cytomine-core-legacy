@@ -1,7 +1,7 @@
 package be.cytomine.test.http
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -138,6 +138,11 @@ class ImageInstanceAPI extends DomainAPI {
 //    "/api/imageinstance/$id/copyimagedata"(controller :"restImageInstance") {
 //        action = [POST:"copyAnnotationFromSameAbstractImage"]
 //    }
+
+    static def download(Long id, String username, String password) {
+        String URL = Infos.CYTOMINEURL + "api/imageinstance/" + id + "/download"
+        return doGET(URL, username, password)
+    }
 
 
 

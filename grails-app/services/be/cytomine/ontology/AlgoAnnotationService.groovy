@@ -1,7 +1,7 @@
 package be.cytomine.ontology
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -147,8 +147,8 @@ class AlgoAnnotationService extends ModelService {
         securityACLService.checkisNotReadOnly(project)
 
         SecUser currentUser = cytomineService.getCurrentUser()
+        if (!currentUser.algo()) throw new WrongArgumentException("user $currentUser is not an userjob")
         json.user = currentUser.id
-        //TODO: check current user is algo
 
         def minPoint = json.minPoint
         def maxPoint = json.maxPoint
@@ -163,6 +163,17 @@ class AlgoAnnotationService extends ModelService {
 
         if (!annotationShape.isValid()) {
             throw new WrongArgumentException("Annotation location is not valid")
+        }
+
+        def envelope = annotationShape.getEnvelopeInternal()
+        if (envelope.minX < 0 ||
+                envelope.minY < 0 ||
+                envelope.maxX > image.baseImage.width ||
+                envelope.maxY > image.baseImage.height) {
+            double maxX = Math.min(annotationShape.getEnvelopeInternal().maxX, image.baseImage.width)
+            double maxY = Math.min(annotationShape.getEnvelopeInternal().maxY, image.baseImage.height)
+            Geometry insideBounds = new WKTReader().read("POLYGON((0 0,0 $maxY,$maxX $maxY,$maxX 0,0 0))")
+            annotationShape = annotationShape.intersection(insideBounds)
         }
 
         //simplify annotation
@@ -313,12 +324,6 @@ class AlgoAnnotationService extends ModelService {
         }
     }
 
-    def deleteDependentProperty(AlgoAnnotation aa, Transaction transaction, Task task = null) {
-        Property.findAllByDomainIdent(aa.id).each {
-            propertyService.delete(it,transaction,null,false)
-        }
-
-    }
     def deleteDependentSharedAnnotation(AlgoAnnotation aa, Transaction transaction, Task task = null) {
         SharedAnnotation.findAllByAnnotationClassNameAndAnnotationIdent(aa.class.name, aa.id).each {
             sharedAnnotationService.delete(it,transaction,null,false)

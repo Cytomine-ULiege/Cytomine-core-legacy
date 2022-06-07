@@ -3,7 +3,7 @@ package be.cytomine.api.processing
 import be.cytomine.Exception.InvalidRequestException
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -174,10 +174,7 @@ class RestJobDataController extends RestController {
         if(!jobData) {
             responseNotFound("JobData", params.id)
         } else {
-            response.setContentType "application/octet-stream"
-            response.setHeader "Content-disposition", "attachment; filename=${jobData.filename}"
-            response.outputStream << jobDataService.read(jobData)
-            response.outputStream.flush()
+            responseFile(jobData.filename, jobDataService.read(jobData))
         }
     }
 

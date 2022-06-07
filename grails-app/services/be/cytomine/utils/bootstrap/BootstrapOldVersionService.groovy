@@ -1,19 +1,7 @@
 package be.cytomine.utils.bootstrap
 
-import be.cytomine.image.AbstractImage
-import be.cytomine.image.AbstractSlice
-import be.cytomine.image.CompanionFile
-import be.cytomine.image.ImageInstance
-import be.cytomine.image.Mime
-import be.cytomine.image.SliceInstance
-import be.cytomine.image.group.ImageGroup
-import be.cytomine.image.multidim.ImageGroupHDF5
-import be.cytomine.image.multidim.ImageSequence
-import be.cytomine.meta.AttachedFile
-import be.cytomine.middleware.ImageServer
-
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -28,12 +16,21 @@ import be.cytomine.middleware.ImageServer
 * limitations under the License.
 */
 
-import be.cytomine.image.server.Storage
-import be.cytomine.image.server.StorageAbstractImage
-import be.cytomine.image.UploadedFile
-import be.cytomine.middleware.AmqpQueue
-import be.cytomine.meta.Property
+import be.cytomine.image.AbstractImage
+import be.cytomine.image.AbstractSlice
+import be.cytomine.image.CompanionFile
+import be.cytomine.image.ImageInstance
+import be.cytomine.image.Mime
+import be.cytomine.image.SliceInstance
+import be.cytomine.image.group.ImageGroup
+import be.cytomine.image.multidim.ImageGroupHDF5
+import be.cytomine.image.multidim.ImageSequence
+import be.cytomine.meta.AttachedFile
+import be.cytomine.middleware.ImageServer
 import be.cytomine.ontology.Track
+import be.cytomine.middleware.AmqpQueue
+import be.cytomine.image.server.Storage
+import be.cytomine.image.UploadedFile
 import be.cytomine.processing.ImageFilter
 import be.cytomine.project.Project
 import be.cytomine.project.ProjectLastActivity
@@ -43,10 +40,11 @@ import be.cytomine.security.SecUserSecRole
 import be.cytomine.security.User
 import be.cytomine.meta.Configuration
 import be.cytomine.utils.Version
-import grails.converters.JSON
 import grails.plugin.springsecurity.SpringSecurityUtils
+import grails.util.Holders
 import groovy.sql.Sql
-import org.apache.commons.io.FilenameUtils
+import org.postgresql.util.PSQLException
+import org.springframework.security.acls.domain.BasePermission
 
 /**
  * Cytomine
@@ -67,33 +65,18 @@ class BootstrapOldVersionService {
     def grailsApplication
     def bootstrapUtilsService
     def dataSource
+    def permissionService
+    def secUserService
     def storageService
     def tableService
     def mongo
     def noSQLCollectionService
-    def executorService
     def bootstrapDataService
-
 
     void execChangeForOldVersion() {
         def methods = this.metaClass.methods*.name.sort().unique()
         Version version = Version.getLastVersion()
 
-        if(!version.major){
-            methods.findAll { it =~ "init[0-9]" }.each { method ->
-                Long methodDate = Long.parseLong(method.replace("init", ""))
-                if (methodDate > version.number) {
-                    log.info "Run code for version > $methodDate"
-                    this."init$methodDate"()
-                } else {
-                    log.info "Skip code for $methodDate"
-                }
-            }
-
-            version.major = 0
-            version.minor = 0
-            version.patch = 0
-        }
         methods.findAll { it.startsWith("initv") }.each { method ->
 
             method = method.substring("initv".size())
@@ -111,20 +94,123 @@ class BootstrapOldVersionService {
             }
 
         }
-        Version.setCurrentVersion(Long.parseLong(grailsApplication.metadata.'app.versionDate'), grailsApplication.metadata.'app.version')
+        try {
+            Version.setCurrentVersion(grailsApplication.metadata.'app.version')
+        } catch(NumberFormatException ex) {
+            log.warn "Cannot parse version ${grailsApplication.metadata.'app.version'}, ignore version"
+            def forceVersion = Holders.config.cytomine.forceVersion
+            log.warn "Check forceVersion $forceVersion"
+            Version.setCurrentVersion(forceVersion)
+        }
+    }
+
+    def initv3_0_0() {
+        log.info "Migration to v3.0.0-ULIEGE"
+
+        migrationImageFilterAvailable()
+        migrationRemoveDBHistogram()
+        migrationPims()
+        migrationDropImageResolutionColumn()
+        migrationOntologyRightsRecomputation()
+        migrationProjectSettingDownloadableImage()
+        migrationLastConnectionFix()
+        migrationAttachedFileKeyColumn()
     }
 
     def initv2_2_1() {
-        log.info "Migration to v2.2.1"
+        migrationVariableTileSize()
+    }
+
+    def initv2_2_0() {
+        migrationAttachedFilesToFileSystem()
+    }
+
+    def migrationImageFilterAvailable() {
+        log.info "Update image filter schema"
+        def sql = new Sql(dataSource)
+        sql.executeUpdate("UPDATE image_filter SET available = true WHERE available IS NULL;")
+        bootstrapUtilsService.updateSqlColumnConstraint("image_filter", "available", "DROP NOT NULL")
+        sql.close()
+        bootstrapDataService.initImageFilters()
+    }
+
+    def migrationRemoveDBHistogram() {
+        log.info "Update histogram schema (discarded experimental feature)"
+        def sql = new Sql(dataSource)
+        // Delete forever histograms stored in database. This feature was experimental and is replaced by PIMS.
+        // However if we delete data from DB, it is no more possible to retrograde to IMS
+        sql.executeUpdate("DROP TABLE IF EXISTS sample_histogram;")
+        sql.close()
+    }
+
+    def migrationPims() {
+        log.info "Update AbstractImage schema (for PIMS)"
+        def sql = new Sql(dataSource)
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "extrinsic_channels")) {
+            // Discarded experimental feature (now computed on the fly)
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "extrinsic_channels")
+        }
+
+        if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "bit_depth")) {
+            sql.executeUpdate("UPDATE abstract_image SET bit_per_sample = bit_depth;")
+            bootstrapUtilsService.dropSqlColumn("abstract_image", "bit_depth")
+        }
+        sql.close()
+    }
+
+    def migrationDropImageResolutionColumn() {
+        if (!bootstrapUtilsService.checkSqlColumnExistence("image_instance", "physical_sizex") &&
+                bootstrapUtilsService.checkSqlColumnExistence("image_instance", "resolution")) {
+            bootstrapUtilsService.renameSqlColumn("image_instance", "resolution","physical_sizex")
+        }
+
+        bootstrapUtilsService.dropSqlColumn("abstract_image", "resolution")
+        bootstrapUtilsService.dropSqlColumn("image_instance", "resolution")
+    }
+
+    def migrationOntologyRightsRecomputation() {
+        log.info "ontology permission recalculation"
+        def projects = Project.findAllByDeletedIsNullAndOntologyIsNotNull()
+        short i = 0
+        SpringSecurityUtils.doWithAuth("superadmin", {
+            projects.each { project ->
+                log.info "project $project"
+                secUserService.listUsers(project, false, false).each { user ->
+                    permissionService.addPermission(project.ontology, user.username, BasePermission.READ)
+                }
+                secUserService.listAdmins(project, false).each { admin ->
+                    permissionService.addPermission(project.ontology, admin.username, BasePermission.ADMINISTRATION)
+                }
+                i++
+                log.info "$i/${projects.size()}"
+            }
+        })
+    }
+
+    def migrationProjectSettingDownloadableImage() {
+        def sql = new Sql(dataSource)
+        sql.executeUpdate("ALTER TABLE project ADD COLUMN IF NOT EXISTS are_images_downloadable BOOLEAN DEFAULT FALSE;")
+        sql.close()
+    }
+
+    def migrationLastConnectionFix() {
+        noSQLCollectionService.dropIndex("lastConnection", "date_1")
+    }
+
+    def migrationAttachedFileKeyColumn() {
+        if (!bootstrapUtilsService.checkSqlColumnExistence("attached_file", "key")) {
+            new Sql(dataSource).executeUpdate("ALTER TABLE attached_file ADD COLUMN key VARCHAR;")
+        }
+    }
+
+    def migrationVariableTileSize() {
         def sql = new Sql(dataSource)
         sql.executeUpdate("UPDATE abstract_image SET tile_size = 256 WHERE tile_size IS NULL;")
         bootstrapUtilsService.updateSqlColumnConstraint("abstract_image", "tile_size", "SET DEFAULT 256")
         sql.close()
     }
 
-    def initv2_2_0() {
-        log.info "Migration to V2.2.0"
-
+    def migrationAttachedFilesToFileSystem() {
         log.info "Migrate attached files from DB to file system"
         bootstrapUtilsService.updateSqlColumnConstraint("attached_file", "data", "DROP NOT NULL")
 
@@ -144,6 +230,27 @@ class BootstrapOldVersionService {
         //bootstrapUtilsService.dropSqlColumn("attached_file", "data")
     }
 
+    def migrationProjectLastActivityInit() {
+        if (ProjectLastActivity.count() == 0) {
+            def sql = new Sql(dataSource)
+            log.info "Projects: Populate project last activity table"
+            def values = []
+            sql.eachRow("SELECT project_id, MAX(created) AS date FROM command_history WHERE project_id IS NOT NULL GROUP BY project_id") {
+                values << [id: "nextval('hibernate_sequence')", version: 0, project_id: it.project_id, last_activity: "'${it.date}'"]
+            }
+
+            if (values.size() > 0) {
+                def batchSize = 100
+                def fields = ["id", "version", "project_id", "last_activity"]
+                def groups = values.collate(batchSize)
+                groups.eachWithIndex { def vals, int i ->
+                    def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
+                    sql.execute('INSERT INTO project_last_activity (' + fields.join(",") +') VALUES ' + formatted.join(",") + " ON CONFLICT DO NOTHING;")
+                }
+            }
+        }
+    }
+
     def initv2_0_0() {
         log.info "Migration to V2.0.0"
         def sql = new Sql(dataSource)
@@ -155,72 +262,21 @@ class BootstrapOldVersionService {
         sql.executeUpdate("UPDATE sec_user SET is_developer = FALSE WHERE is_developer IS NULL;")
         bootstrapUtilsService.updateSqlColumnConstraint("sec_user", "is_developer", "SET DEFAULT FALSE")
 
-        log.info "Users: Add new column language"
-        sql.executeUpdate("UPDATE sec_user SET language = 'ENGLISH' WHERE language IS NULL;")
-        bootstrapUtilsService.updateSqlColumnConstraint("sec_user", "language", "SET DEFAULT 'ENGLISH'")
-//        bootstrapUtilsService.updateSqlColumnConstraint("sec_user", "language", "SET NOT NULL")
-
-        log.info "Users: Add new column origin"
-        def systemUsers = ['ImageServer1', 'superadmin', 'admin', 'rabbitmq', 'monitoring']
-        User.findAllByUsernameInList(systemUsers).each { systemUser ->
-            systemUser.origin = "SYSTEM"
-            systemUser.save()
-        }
-        sql.executeUpdate("UPDATE sec_user SET origin = 'BOOTSTRAP' WHERE origin IS NULL;")
-
-        log.info "Users: Remove no more used columns"
-        bootstrapUtilsService.dropSqlColumn("sec_user", "skype_account")
-        bootstrapUtilsService.dropSqlColumn("sec_user", "sip_account")
-
-
-        /******* PROJECT ******/
-        log.info "Migration of projects"
-
-        log.info "Projects: Allow projects without ontology"
-        bootstrapUtilsService.updateSqlColumnConstraint("project", "ontology_id", "DROP NOT NULL")
-
-        if (ProjectLastActivity.count() == 0) {
-            log.info "Projects: Populate project last activity table"
-            def values = []
-            sql.eachRow("SELECT project_id, MAX(created) AS date FROM command_history WHERE project_id IS NOT NULL GROUP BY project_id") {
-                values << [id: "nextval('hibernate_sequence')", version: 0, project_id: it.project_id, last_activity: "'${it.date}'"]
-            }
-
-            def batchSize = 100
-            def fields = ["id", "version", "project_id", "last_activity"]
-            def groups = values.collate(batchSize)
-            groups.eachWithIndex { def vals, int i ->
-                def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
-                sql.execute('INSERT INTO project_last_activity (' + fields.join(",") +') VALUES ' + formatted.join(",") + " ON CONFLICT DO NOTHING;")
-            }
-        }
-
-
         /******* SOFTWARE ******/
-        log.info "Migration of software"
-        bootstrapUtilsService.dropSqlColumnUniqueConstraint("software")
+        //log.info "Migration of software"
+        //bootstrapUtilsService.dropSqlColumnUniqueConstraint("software")
 
 
         /******* JOB ******/
         log.info "Migration of jobs"
 
-        log.info "Jobs: Add new column favorite"
+        /*log.info "Jobs: Add new column favorite"
         sql.executeUpdate("UPDATE job SET favorite = FALSE WHERE favorite IS NULL;")
-        bootstrapUtilsService.updateSqlColumnConstraint("job", "favorite", "SET DEFAULT FALSE")
+        bootstrapUtilsService.updateSqlColumnConstraint("job", "favorite", "SET DEFAULT FALSE")*/
 
         log.info("Jobs: Update attached files names of job logs to be displayed in webUI")
         sql.executeUpdate("UPDATE attached_file SET filename = 'log.out' " +
                 "WHERE domain_class_name = 'be.cytomine.processing.Job' AND filename LIKE '%.out';")
-
-
-        /****** CONFIGURATIONS ******/
-        log.info "Migration of configurations"
-        List<Configuration> configurations = Configuration.findAllByKeyLike("%.%")
-        for(int i = 0; i<configurations.size(); i++){
-            configurations[i].key = configurations[i].key.replace(".","_")
-            configurations[i].save()
-        }
-        bootstrapUtilsService.createConfigurations(true)
 
 
         /****** STORAGE ******/
@@ -250,17 +306,17 @@ class BootstrapOldVersionService {
         //TODO: use old ImageServerStorage and StorageAbstractImage
         //TODO: manage all old image servers.
         def server = ImageServer.first()
-        UploadedFile.executeUpdate("update UploadedFile uf set uf.imageServer = ? where uf.imageServer is null",
-                [server])
+        if (server) {
+            UploadedFile.executeUpdate("update UploadedFile uf set uf.imageServer = ? where uf.imageServer is null",
+                    [server])
 
-        log.info "Image server: Update base path in image_server with known base path"
-        ImageServer.executeUpdate("update ImageServer i set i.basePath = ? where i.basePath is null",
-                [grailsApplication.config.storage_path])
-
+            log.info "Image server: Update base path in image_server with known base path"
+            ImageServer.executeUpdate("update ImageServer i set i.basePath = ? where i.basePath is null",
+                    [grailsApplication.config.storage_path])
+        }
         log.info "Image server: Remove no more used columns"
         bootstrapUtilsService.dropSqlColumn("image_server", "service")
         bootstrapUtilsService.dropSqlColumn("image_server", "class_name")
-
 
         /****** UPLOADED FILE (1) ******/
         if (bootstrapUtilsService.checkSqlColumnExistence('uploaded_file', 'image_id')) {
@@ -276,7 +332,7 @@ class BootstrapOldVersionService {
 
 
         /****** ABSTRACT SLICE ******/
-        if (AbstractSlice.count() == 0) {
+        if (bootstrapUtilsService.checkSqlColumnExistence('uploaded_file', 'image_id') && AbstractSlice.count() == 0) {
             log.info "Migration of abstract slice"
 
             log.info "Abstract slice: Add (0,0,0) abstract slice for all abstract images"
@@ -298,13 +354,15 @@ class BootstrapOldVersionService {
                 ]
             }
 
-            def batchSize = 2000
-            def fields = ["id", "created", "version", "image_id", "uploaded_file_id", "mime_id", "channel", "z_stack", "time"]
-            def groups = values.collate(batchSize)
-            groups.eachWithIndex { def vals, int i ->
-                def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
-                sql.execute('INSERT INTO abstract_slice (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
-                log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+            if(values.size() > 0) {
+                def batchSize = 2000
+                def fields = ["id", "created", "version", "image_id", "uploaded_file_id", "mime_id", "channel", "z_stack", "time"]
+                def groups = values.collate(batchSize)
+                groups.eachWithIndex { def vals, int i ->
+                    def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
+                    sql.execute('INSERT INTO abstract_slice (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
+                    log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+                }
             }
         }
 
@@ -333,13 +391,15 @@ class BootstrapOldVersionService {
                 ]
             }
 
-            def batchSize = 2000
-            def fields = ["id", "created", "version", "base_slice_id", "image_id", "project_id"]
-            def groups = values.collate(batchSize)
-            groups.eachWithIndex { def vals, int i ->
-                def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")"}
-                sql.execute('INSERT INTO slice_instance (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
-                log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+            if(values.size() > 0) {
+                def batchSize = 2000
+                def fields = ["id", "created", "version", "base_slice_id", "image_id", "project_id"]
+                def groups = values.collate(batchSize)
+                groups.eachWithIndex { def vals, int i ->
+                    def formatted = vals.collect { v -> "(" + fields.collect { f -> v[f] }.join(",") + ")" }
+                    sql.execute('INSERT INTO slice_instance (' + fields.join(",") + ') VALUES ' + formatted.join(",") + ';')
+                    log.info "- Inserted ${i * batchSize} elements ($i / ${groups.size()})"
+                }
             }
         }
 
@@ -347,13 +407,29 @@ class BootstrapOldVersionService {
         /****** ABSTRACT IMAGE ******/
         log.info "Migration of abstract images"
 
+        if (!bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "physical_sizex") &&
+                bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "resolution")) {
+            bootstrapUtilsService.renameSqlColumn("abstract_image", "resolution","physical_sizex")
+        }
+
         if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "physical_sizex")) {
+            log.info "Migration of image instances"
             new Sql(dataSource).executeUpdate("UPDATE abstract_image SET physical_size_x = physical_sizex;")
-            new Sql(dataSource).executeUpdate("UPDATE abstract_image SET physical_size_y = physical_sizey;")
-            new Sql(dataSource).executeUpdate("UPDATE abstract_image SET physical_size_z = physical_sizez;")
             bootstrapUtilsService.dropSqlColumn("abstract_image", "physical_sizex")
-            bootstrapUtilsService.dropSqlColumn("abstract_image", "physical_sizey")
-            bootstrapUtilsService.dropSqlColumn("abstract_image", "physical_sizez")
+
+            if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "physical_sizey")) {
+                log.info "Migration of image instances"
+                new Sql(dataSource).executeUpdate("UPDATE abstract_image SET physical_size_y = physical_sizey;")
+                bootstrapUtilsService.dropSqlColumn("abstract_image", "physical_sizey")
+            } else {
+                new Sql(dataSource).executeUpdate("UPDATE abstract_image SET physical_size_y = physical_size_x;")
+            }
+
+            if (bootstrapUtilsService.checkSqlColumnExistence("abstract_image", "physical_sizez")) {
+                log.info "Migration of image instances"
+                new Sql(dataSource).executeUpdate("UPDATE abstract_image SET physical_size_z = physical_sizez;")
+                bootstrapUtilsService.dropSqlColumn("abstract_image", "physical_sizez")
+            }
         }
 
         log.info "Abstract image: update new fields depth, duration and channels"
@@ -372,16 +448,30 @@ class BootstrapOldVersionService {
 
 
         /****** IMAGE INSTANCE ******/
+        if (!bootstrapUtilsService.checkSqlColumnExistence("image_instance", "physical_sizex") &&
+                bootstrapUtilsService.checkSqlColumnExistence("image_instance", "resolution")) {
+            bootstrapUtilsService.renameSqlColumn("image_instance", "resolution","physical_sizex")
+        }
+
         if (bootstrapUtilsService.checkSqlColumnExistence("image_instance", "physical_sizex")) {
             log.info "Migration of image instances"
             new Sql(dataSource).executeUpdate("UPDATE image_instance SET physical_size_x = physical_sizex;")
-            new Sql(dataSource).executeUpdate("UPDATE image_instance SET physical_size_y = physical_sizey;")
-            new Sql(dataSource).executeUpdate("UPDATE image_instance SET physical_size_z = physical_sizez;")
             new Sql(dataSource).executeUpdate("ALTER TABLE image_instance DROP COLUMN physical_sizex CASCADE;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE image_instance DROP COLUMN physical_sizey CASCADE;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE image_instance DROP COLUMN physical_sizez CASCADE;")
-        }
 
+            if (bootstrapUtilsService.checkSqlColumnExistence("image_instance", "physical_sizey")) {
+                log.info "Migration of image instances"
+                new Sql(dataSource).executeUpdate("UPDATE image_instance SET physical_size_y = physical_sizey;")
+                new Sql(dataSource).executeUpdate("ALTER TABLE image_instance DROP COLUMN physical_sizey CASCADE;")
+            } else {
+                new Sql(dataSource).executeUpdate("UPDATE image_instance SET physical_size_y = physical_size_x;")
+            }
+
+            if (bootstrapUtilsService.checkSqlColumnExistence("image_instance", "physical_sizez")) {
+                log.info "Migration of image instances"
+                new Sql(dataSource).executeUpdate("UPDATE image_instance SET physical_size_z = physical_sizez;")
+                new Sql(dataSource).executeUpdate("ALTER TABLE image_instance DROP COLUMN physical_sizez CASCADE;")
+            }
+        }
 
         /****** IMAGE GROUP ******/
         def imageInstancesFromImageGroupToSlices = [:]
@@ -425,7 +515,8 @@ class BootstrapOldVersionService {
 
                 def hdf5 = ImageGroupHDF5.findByGroupAndStatus(group, 3)
                 if (hdf5) {
-                    def hdf5Filename = hdf5.filename.split("/")[-1]?.trim()
+                    def hdf5Filename = hdf5.filename - grailsApplication.config.storage_path
+                    hdf5Filename = hdf5Filename.substring(hdf5Filename.indexOf("/")+1).trim()
                     def profileUf = new UploadedFile(originalFilename: "profile.hdf5", filename: hdf5Filename, parent: uf,
                             user: user, storage: storage, ext: "hdf5", imageServer: server, path: "/", converted: true,
                             contentType: "application/x-hdf5", size: 0, status: 100).save(flush: true, failOnError: true)
@@ -585,6 +676,8 @@ class BootstrapOldVersionService {
 //        sql.executeUpdate("delete from abstract_image where id not in (select image_id from abstract_slice);")
         sql.executeUpdate("UPDATE image_instance ii SET deleted = NOW() WHERE NOT EXISTS(SELECT 1 FROM slice_instance si WHERE si.image_id = ii.id);")
         sql.executeUpdate("UPDATE abstract_image ai SET deleted = NOW() WHERE NOT EXISTS(SELECT 1 FROM abstract_slice asl WHERE asl.image_id = ai.id);")
+        bootstrapUtilsService.dropSqlColumn("abstract_image", "resolution")
+        bootstrapUtilsService.dropSqlColumn("image_instance", "resolution")
 
         /****** COUNTERS ******/
         log.info "Migration of counters"
@@ -643,348 +736,16 @@ class BootstrapOldVersionService {
 //                "and attached_file.domain_class_name = 'be.cytomine.project.Project';")
 
 
+        /****** ATTACHED FILE ******/
+        if (!bootstrapUtilsService.checkSqlColumnExistence("attached_file", "key")) {
+            new Sql(dataSource).executeUpdate("ALTER TABLE attached_file ADD COLUMN key VARCHAR;")
+        }
+
         /****** VIEWS ******/
         log.info "Regeneration of DB views"
-        sql.executeUpdate("DROP VIEW user_image;")
+        sql.executeUpdate("DROP VIEW IF EXISTS user_image;")
         tableService.initTable()
 
         sql.close()
-    }
-
-    def imagePropertiesService
-
-    void init20180904() {
-        log.info "20180904"
-
-        boolean exists = new Sql(dataSource).rows("SELECT column_name " +
-                "FROM information_schema.columns " +
-                "WHERE table_name='version' and column_name='major';").size() == 1;
-        if (!exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE version ADD COLUMN major integer;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE version ADD COLUMN minor integer;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE version ADD COLUMN patch integer;")
-        }
-    }
-
-    void init20180701() {
-        log.info "20180701"
-
-        boolean exists = new Sql(dataSource).rows("SELECT column_name " +
-                "FROM information_schema.columns " +
-                "WHERE table_name='configuration' and column_name='reading_role';").size() == 1;
-        if (!exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE configuration ADD COLUMN reading_role varchar(255) NOT NULL DEFAULT 'ADMIN';")
-
-            String request = "SELECT id FROM configuration;"
-            def sql = new Sql(dataSource)
-            def data = []
-            sql.eachRow(request) {
-                data << it[0]
-            }
-            sql.close()
-            if(data.size() > 0) new Sql(dataSource).executeUpdate("UPDATE configuration SET reading_role = 'ADMIN' WHERE id IN (" + data.join(",") + ");")
-
-            request = "SELECT id FROM configuration WHERE reading_role_id = "+SecRole.findByAuthority("ROLE_USER").id+";"
-            sql = new Sql(dataSource)
-            data = []
-            sql.eachRow(request) {
-                data << it[0]
-            }
-            sql.close()
-            if(data.size() > 0) new Sql(dataSource).executeUpdate("UPDATE configuration SET reading_role = 'USER' WHERE id IN (" + data.join(",") + ");")
-
-
-            new Sql(dataSource).executeUpdate("ALTER TABLE configuration DROP COLUMN reading_role_id;")
-        }
-    }
-
-    void init20180409() {
-        log.info "20180409"
-        //unused domain
-        log.info "drop table"
-        new Sql(dataSource).executeUpdate("DROP TABLE image_property;")
-
-        // add ltree column
-        log.info "add ltree"
-        boolean exists = new Sql(dataSource).rows("SELECT column_name " +
-                "FROM information_schema.columns " +
-                "WHERE table_name='uploaded_file' and column_name='l_tree';").size() == 1;
-        if (!exists) {
-            new Sql(dataSource).executeUpdate("CREATE EXTENSION ltree;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE uploaded_file ADD COLUMN l_tree ltree;")
-        }
-
-        // update ltree
-        log.info "update ltree : step 1"
-        log.info "record to update : "+UploadedFile.countByParentIsNullAndLTreeIsNull()
-        UploadedFile.findAllByParentIsNullAndLTreeIsNull().each {
-            it.save()
-        }
-        def ufs
-        log.info "update ltree : step 2"
-        log.info "record to update : "+UploadedFile.countByParentIsNotNullAndLTreeIsNull()
-        UploadedFile.findAllByParentIsNotNullAndLTreeIsNull().each {
-            if(it.lTree == null) {
-                ufs = [it]
-                def current = it
-                while(current.parent != null && current.parent.lTree == null){
-                    ufs << current
-                    current = current.parent
-                }
-                ufs = ufs.reverse()
-                for(int i = 0;i<ufs.size();i++) {
-                    ufs[i].save()
-                }
-            }
-        }
-
-        executorService.execute({
-
-            try {
-                log.info "create new uploadedfile"
-                // recreate uploadedFile from abstractimage
-                // only for converted abstract_image
-                ufs = UploadedFile.createCriteria().list {
-                    join("image")
-                    createAlias("image", "i")
-                    neProperty("filename", "i.path")
-
-                    isNotNull("image")
-                }
-                log.info "record to update : "+ufs.size()
-
-                int i = 0;
-
-                ufs.each {
-                    def uf = new UploadedFile()
-
-                    uf.contentType = "image/pyrtiff"
-                    uf.image = it.image
-
-                    String filename = it.image.originalFilename
-                    int index = filename.lastIndexOf('.')
-                    filename = filename.substring(0, index) + "_pyr" + filename.substring(index)
-
-                    uf.originalFilename = filename
-                    uf.filename = it.image.path
-                    uf.parent = it
-                    uf.path = it.path
-                    uf.ext = FilenameUtils.getExtension(it.image.path)
-                    uf.status = 2 //UploadedFile.DEPLOYED
-                    uf.user = it.user
-                    uf.storages = StorageAbstractImage.findAllByAbstractImage(it.image).collect { it.storage.id }
-                    uf.size = 0L
-
-                    uf.save(failOnError: true)
-
-                    it.image = null
-                    it.status = 1 //UploadedFile.CONVERTED
-                    it.save()
-
-                    if (i % 100 == 0) log.info("done : " + i + "/" + ufs.size())
-                    i++
-                }
-            } catch (Exception e) {
-                log.info "Error during migration. Exit application"
-                e.printStackTrace()
-                System.exit(1)
-            }
-        } as Runnable)
-    }
-
-    void init20180710() {
-        ImageGroup.findAll().each {
-            if (it.id.toString() == it.name) {
-                def sequence = ImageSequence.findByImageGroup(it)
-
-                List<UploadedFile> files = UploadedFile.findAllByImage(sequence.image.baseImage)
-                UploadedFile file = files.size() == 1 ? files[0] : files.find{it.parent!=null}
-                while(file.parent) {
-                    file = file.parent
-                }
-
-                it.setName(file.originalFilename)
-                it.save(flush: true)
-            }
-        }
-    }
-
-    void init20180618() {
-        boolean exists = new Sql(dataSource).rows("SELECT COLUMN_NAME " +
-                "FROM INFORMATION_SCHEMA.COLUMNS " +
-                "WHERE TABLE_NAME = 'image_filter' and COLUMN_NAME = 'processing_server_id';").size() == 1
-        if (exists) {
-            new Sql(dataSource).executeUpdate("UPDATE image_filter SET processing_server_id = NULL;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE image_filter DROP COLUMN IF EXISTS processing_server_id;")
-        }
-        def imagingServer = bootstrapUtilsService.createNewImagingServer()
-        ImageFilter.findAll().each {
-            it.imagingServer = imagingServer
-            it.save(flush: true)
-        }
-
-        exists = new Sql(dataSource).rows("SELECT COLUMN_NAME " +
-                "FROM INFORMATION_SCHEMA.COLUMNS " +
-                "WHERE TABLE_NAME = 'processing_server' and COLUMN_NAME = 'url';").size() == 1
-        if (exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE processing_server DROP COLUMN IF EXISTS url;")
-            new Sql(dataSource).executeUpdate("DELETE FROM processing_server;")
-        }
-
-        new Sql(dataSource).executeUpdate("ALTER TABLE software DROP COLUMN IF EXISTS service_name;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE software DROP COLUMN IF EXISTS result_sample;")
-
-        new Sql(dataSource).executeUpdate("UPDATE software SET deprecated = true WHERE deprecated IS NULL;")
-        new Sql(dataSource).executeUpdate("UPDATE software_parameter SET server_parameter = false WHERE server_parameter IS NULL;")
-
-        if(SecUser.findByUsername("rabbitmq")) {
-            def rabbitmqUser = SecUser.findByUsername("rabbitmq")
-            def superAdmin = SecRole.findByAuthority("ROLE_SUPER_ADMIN")
-            if(!SecUserSecRole.findBySecUserAndSecRole(rabbitmqUser,superAdmin)) {
-                new SecUserSecRole(secUser: rabbitmqUser,secRole: superAdmin).save(flush:true)
-            }
-        }
-
-        AmqpQueue.findAllByNameLike("queueSoftware%").each {it.delete(flush: true)}
-
-        bootstrapUtilsService.addDefaultProcessingServer()
-        bootstrapUtilsService.addDefaultConstraints()
-    }
-
-    void init20180301() {
-        boolean exists = new Sql(dataSource).rows("SELECT column_name "+
-                "FROM information_schema.columns "+
-                "WHERE table_name='abstract_image' and column_name='colorspace';").size() == 1;
-        if(!exists){
-            // add columns
-            new Sql(dataSource).executeUpdate("ALTER TABLE abstract_image ADD COLUMN bit_depth integer;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE abstract_image ADD COLUMN colorspace varchar(255);")
-        }
-
-//        List<AbstractImage> abstractImages = AbstractImage.findAllByDeletedIsNullAndBitDepthIsNull()
-//        log.info "${abstractImages.size()} image to populate"
-//        abstractImages.eachWithIndex { image, index ->
-//            if(index%100==0) {
-//                log.info "Populate image properties: ${(index/abstractImages.size())*100}"
-//            }
-//            imagePropertiesService.populate(image)
-//            imagePropertiesService.extractUseful(image)
-//        }
-    }
-
-    void init20171219() {
-        boolean exists = new Sql(dataSource).rows("SELECT column_name "+
-                "FROM information_schema.columns "+
-                "WHERE table_name='image_grouphdf5' and column_name='progress';").size() == 1;
-        if(!exists){
-            // add columns
-            new Sql(dataSource).executeUpdate("ALTER TABLE image_grouphdf5 ADD COLUMN progress integer DEFAULT 0;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE image_grouphdf5 ADD COLUMN status integer DEFAULT 0;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE image_grouphdf5 RENAME filenames TO filename;")
-        }
-    }
-
-    void init20171124() {
-        def db = mongo.getDB(noSQLCollectionService.getDatabaseName())
-        db.annotationAction.update([:], [$rename:[annotation:'annotationIdent']], false, true)
-        db.annotationAction.update([:], [$set:[annotationClassName: 'be.cytomine.ontology.UserAnnotation']], false, true)
-        db.annotationAction.update([:], [$unset:[annotation:'']], false, true)
-    }
-
-    void init20170714(){
-        bootstrapUtilsService.fillProjectConnections();
-        bootstrapUtilsService.fillImageConsultations();
-        log.info "generate missing storage !"
-        for (user in User.findAll()) {
-            if (!Storage.findByUser(user)) {
-                log.info "generate missing storage for $user"
-                SpringSecurityUtils.doWithAuth("admin", {
-                    storageService.initUserStorage(user)
-                });
-            }
-        }
-    }
-
-    void init20170201() {
-        boolean exists = new Sql(dataSource).rows("SELECT column_name " +
-                "FROM information_schema.columns " +
-                "WHERE table_name='shared_annotation' and column_name='annotation_class_name';").size() == 1;
-        if (!exists) {
-            // add columns
-            new Sql(dataSource).executeUpdate("ALTER TABLE shared_annotation ADD COLUMN annotation_class_name varchar(255);")
-            new Sql(dataSource).executeUpdate("ALTER TABLE shared_annotation ADD COLUMN annotation_ident bigint;")
-
-            //update all rows
-            new Sql(dataSource).executeUpdate("UPDATE shared_annotation SET annotation_ident = user_annotation_id;")
-            new Sql(dataSource).executeUpdate("UPDATE shared_annotation SET annotation_class_name = 'be.cytomine.ontology.UserAnnotation';")
-
-            //add constraints
-            new Sql(dataSource).executeUpdate("ALTER TABLE shared_annotation ALTER COLUMN annotation_ident SET NOT NULL;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE shared_annotation ALTER COLUMN annotation_class_name SET NOT NULL;")
-
-            //delete
-            new Sql(dataSource).executeUpdate("ALTER TABLE shared_annotation DROP COLUMN IF EXISTS user_annotation_id;")
-        }
-    }
-
-    void init20160901() {
-
-        boolean exists = new Sql(dataSource).rows("SELECT column_name " +
-                "FROM information_schema.columns " +
-                "WHERE table_name='project' and column_name='mode';").size() == 1;
-        if (!exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE project ADD COLUMN mode varchar(255) NOT NULL DEFAULT 'CLASSIC';")
-
-            String request = "SELECT id FROM project WHERE is_read_only;"
-            def sql = new Sql(dataSource)
-            def data = []
-            sql.eachRow(request) {
-                data << it[0]
-            }
-            sql.close()
-            new Sql(dataSource).executeUpdate("UPDATE project SET mode = 'READ_ONLY' WHERE id IN (" + data.join(",") + ");")
-
-
-            exists = new Sql(dataSource).rows("SELECT column_name " +
-                    "FROM information_schema.columns " +
-                    "WHERE table_name='project' and column_name='is_read_only';").size() == 1;
-            if (exists) {
-                log.info "reinit table..."
-                new Sql(dataSource).executeUpdate("DROP VIEW user_project;")
-                new Sql(dataSource).executeUpdate("DROP VIEW admin_project;")
-                new Sql(dataSource).executeUpdate("DROP VIEW creator_project;")
-                new Sql(dataSource).executeUpdate("ALTER TABLE project DROP COLUMN is_read_only;")
-                tableService.initTable()
-            }
-        }
-
-        List<Property> properties = Property.findAllByDomainClassNameAndKey(Project.name, "@CUSTOM_UI_PROJECT")
-        def configProject;
-        properties.each { prop ->
-            configProject = JSON.parse(prop.value)
-            configProject.each {
-                it.value["CONTRIBUTOR_PROJECT"] = it.value["GUEST_PROJECT"]
-                it.value.remove("GUEST_PROJECT")
-                it.value.remove("USER_PROJECT")
-            }
-            prop.value = configProject.toString()
-
-            prop.save(true)
-        }
-    }
-
-    void init20160503() {
-        bootstrapUtilsService.convertMimeTypes();
-    }
-
-    void init20160324() {
-        new Sql(dataSource).executeUpdate("ALTER TABLE uploaded_file DROP COLUMN IF EXISTS mime_type;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE uploaded_file DROP COLUMN IF EXISTS converted_filename;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE uploaded_file DROP COLUMN IF EXISTS converted_ext;")
-        new Sql(dataSource).executeUpdate("ALTER TABLE uploaded_file DROP COLUMN IF EXISTS download_parent_id;")
-    }
-
-    void init20160224() {
-        new Sql(dataSource).executeUpdate("DELETE FROM attached_file WHERE domain_class_name = 'be.cytomine.image.AbstractImage' AND (filename LIKE '%thumb%' OR filename LIKE '%nested%');")
     }
 }

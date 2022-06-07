@@ -1,7 +1,7 @@
 package be.cytomine.processing
 
 /*
- * Copyright (c) 2009-2018. Authors: see NOTICE file.
+ * Copyright (c) 2009-2022. Authors: see NOTICE file.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,8 @@ import be.cytomine.security.UserJob
 import grails.converters.JSON
 import grails.util.Holders
 import groovy.json.JsonBuilder
-import org.json.JSONObject
+import org.codehaus.groovy.grails.web.json.JSONArray
+import org.codehaus.groovy.grails.web.json.JSONObject
 
 class JobRuntimeService {
 
@@ -94,6 +95,12 @@ class JobRuntimeService {
             command = command.replaceAll(regex, replacement)
         }
 
+        //from previous method, only optional parameters left
+        def unassignedValues = parameters.findAll{!values.collect{it.key.id}.contains(it.id)}
+        unassignedValues.each { softwareParameter ->
+            String regex = "${softwareParameter.valueKey.replace("[", "\\[").replace("]", "\\]")}"
+            command = command.replaceAll(regex, "")
+        }
         return command.split(' ')
     }
 
@@ -156,9 +163,16 @@ class JobRuntimeService {
         JSONObject jsonObject = new JSONObject()
         jsonObject.put("requestType", "execute")
         jsonObject.put("jobId", job.id)
-        jsonObject.put("command", getCommandJobWithArgs(job))
+
+        JSONArray command = new JSONArray()
+        getCommandJobWithArgs(job).each {command.put(it)}
+        jsonObject.put("command", command)
+
         jsonObject.put("pullingCommand", job.software.pullingCommand)
-        jsonObject.put("serverParameters", getServerParameters(job))
+
+        JSONObject serverParameters = new JSONObject()
+        getServerParameters(job).each {serverParameters.put(it.key, it.value)}
+        jsonObject.put("serverParameters", serverParameters)
 
         log.info("JOB REQUEST : ${jsonObject}")
 

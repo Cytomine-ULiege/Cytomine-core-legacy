@@ -16,7 +16,7 @@ import grails.converters.JSON
 import static org.springframework.security.acls.domain.BasePermission.READ
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -69,12 +69,14 @@ class AnnotationTrackService extends ModelService {
     }
 
     def add(def json) {
-        AnnotationDomain annotation = AnnotationDomain.getAnnotationDomain(json.annotationIdent, json.annotationClassName)
-        if (!annotation) {
+        AnnotationDomain annotation
+        try {
+            annotation= AnnotationDomain.getAnnotationDomain(json.annotationIdent, json.annotationClassName)
+        } catch(ObjectNotFoundException e) {
             throw new WrongArgumentException("Annotation does not have a valid project.")
         }
         securityACLService.check(annotation .project, READ)
-        securityACLService.checkisNotReadOnly(annotation.project)
+        securityACLService.checkFullOrRestrictedForOwner(annotation, annotation.user)
         json.slice = annotation.slice.id
         json.annotationIdent = annotation.id
         json.annotationClassName = annotation.getClass().getName()
@@ -92,7 +94,7 @@ class AnnotationTrackService extends ModelService {
     def delete(AnnotationTrack domain, Transaction transaction = null, Task task = null, boolean printMessage = true) {
         AnnotationDomain annotation = AnnotationDomain.getAnnotationDomain(domain.annotationIdent, domain.annotationClassName)
         securityACLService.check(annotation .project, READ)
-        securityACLService.checkisNotReadOnly(annotation.project)
+        securityACLService.checkFullOrRestrictedForOwner(annotation, annotation.user)
         SecUser currentUser = cytomineService.getCurrentUser()
         Command c = new DeleteCommand(user: currentUser, transaction: transaction)
         executeCommand(c, domain, null)

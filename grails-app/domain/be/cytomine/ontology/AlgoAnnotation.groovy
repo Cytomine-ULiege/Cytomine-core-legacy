@@ -1,7 +1,7 @@
 package be.cytomine.ontology
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -168,7 +168,6 @@ class AlgoAnnotation extends AnnotationDomain implements Serializable {
         if (!domain.location) {
             throw new WrongArgumentException("Geometry is null: 0 points")
         }
-
         if (domain.location.getNumPoints() < 1) {
             throw new WrongArgumentException("Geometry is empty:" + domain.location.getNumPoints() + " points")
         }

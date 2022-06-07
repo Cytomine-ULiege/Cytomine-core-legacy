@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -15,10 +15,15 @@
 */
 
 
+import be.cytomine.image.AbstractImage
+import be.cytomine.image.AbstractSlice
+import be.cytomine.middleware.ImageServer
 import be.cytomine.utils.CytomineMailService
 import be.cytomine.image.multidim.ImageGroupHDF5Service
+import be.cytomine.image.ImagePropertiesService
 import be.cytomine.middleware.ImageServerService
 import be.cytomine.processing.ImageRetrievalService
+import be.cytomine.image.AbstractImage
 import be.cytomine.security.SecUser
 import be.cytomine.test.Infos
 import be.cytomine.utils.Version
@@ -35,6 +40,8 @@ import org.grails.plugin.resource.URLUtils
 import javax.servlet.http.HttpServletRequest
 import javax.servlet.http.HttpServletResponse
 import java.lang.management.ManagementFactory
+import java.nio.file.Files
+import java.nio.file.Paths
 
 /**
  * Bootstrap contains code that must be execute during application (re)start
@@ -91,10 +98,10 @@ class BootStrap {
         log.info "#############################################################################"
         log.info "#############################################################################"
         log.info "#############################################################################"
-
+        log.info "Current version " + grailsApplication.metadata.'app.version'
+        log.info "Force version " + Holders.config.cytomine.forceVersion
         [
             "Environment" : Environment.getCurrent().name,
-            "Client": grailsApplication.config.grails.client,
             "Server URL": grailsApplication.config.grails.serverURL,
             "Current directory": new File( './' ).absolutePath,
             "HeadLess: ": java.awt.GraphicsEnvironment.isHeadless(),
@@ -111,12 +118,14 @@ class BootStrap {
 
         if(Version.count()==0) {
             log.info "Version was not set, set to last version"
-            Version.setCurrentVersion(Long.parseLong(grailsApplication.metadata.'app.versionDate'),grailsApplication.metadata.'app.version')
-        }
-
-        // TODO : delete this sql in v2.1
-        if (!bootstrapUtilsService.checkSqlColumnExistence("sec_user", "origin")) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE sec_user ADD COLUMN origin VARCHAR;")
+            try {
+                Version.setCurrentVersion(grailsApplication.metadata.'app.version')
+            } catch(NumberFormatException ex) {
+                log.warn "Cannot parse version ${grailsApplication.metadata.'app.version'}, ignore version"
+                String version = Holders.config.cytomine.forceVersion
+                log.warn "Check forceVersion $version"
+                Version.setCurrentVersion(version)
+            }
         }
 
         if (!bootstrapUtilsService.checkSqlColumnExistence("sec_user", "language")) {
@@ -148,14 +157,14 @@ class BootStrap {
         log.info "init retrieve errors hack..."
         retrieveErrorsService.initMethods()
 
-        // Initialize RabbitMQ server
-        bootstrapUtilsService.initRabbitMq()
-
         /* Fill data just in test environment*/
         log.info "fill with data..."
         if (Environment.getCurrent() == Environment.TEST) {
             bootstrapDataService.initData()
             noSQLCollectionService.cleanActivityDB()
+            println "grailsApplication.config.grails"
+            println grailsApplication.config.grails
+            println grailsApplication.config.grails.adminPassword
             def usersSamples = [
                     [username : Infos.ANOTHERLOGIN, firstname : 'Just another', lastname : 'User', email : grailsApplication.config.grails.admin.email, group : [[name : "Cytomine"]], password : grailsApplication.config.grails.adminPassword, color : "#FF0000", roles : ["ROLE_USER", "ROLE_ADMIN","ROLE_SUPER_ADMIN"]]
             ]
@@ -172,13 +181,13 @@ class BootStrap {
         //keys regenerated at each deployment with Docker
         //if keys deleted from external config files for security, keep old keys
         if(grailsApplication.config.grails.ImageServerPrivateKey && grailsApplication.config.grails.ImageServerPublicKey) {
-            SecUser imageServerUser = SecUser.findByUsername("ImageServer1")
+            SecUser imageServerUser = SecUser.findByUsernameIlike("ImageServer1")
             imageServerUser.setPrivateKey(grailsApplication.config.grails.ImageServerPrivateKey)
             imageServerUser.setPublicKey(grailsApplication.config.grails.ImageServerPublicKey)
             imageServerUser.save(flush : true)
         }
         if(grailsApplication.config.grails.rabbitMQPrivateKey && grailsApplication.config.grails.rabbitMQPublicKey) {
-            SecUser rabbitMQUser = SecUser.findByUsername("rabbitmq")
+            SecUser rabbitMQUser = SecUser.findByUsernameIlike("rabbitmq")
             if(rabbitMQUser) {
                 rabbitMQUser.setPrivateKey(grailsApplication.config.grails.rabbitMQPrivateKey)
                 rabbitMQUser.setPublicKey(grailsApplication.config.grails.rabbitMQPublicKey)
@@ -186,28 +195,26 @@ class BootStrap {
             }
         }
 
+        def softwareSourceDirectory = new File(grailsApplication.config.cytomine.software.path.softwareSources as String)
+        if (!softwareSourceDirectory.exists() && !softwareSourceDirectory.mkdirs()) log.error "Software Sources folder doesn't exist"
+
+
         log.info "init change for old version..."
-        // TODO : delete this sql in v2.1
-        def exists = new Sql(dataSource).rows("SELECT column_name " +
-                "FROM information_schema.columns " +
-                "WHERE table_name='version' and column_name='major';").size() == 1;
-        if (!exists) {
-            new Sql(dataSource).executeUpdate("ALTER TABLE version ADD COLUMN major integer;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE version ADD COLUMN minor integer;")
-            new Sql(dataSource).executeUpdate("ALTER TABLE version ADD COLUMN patch integer;")
+        try {
+            bootstrapOldVersionService.execChangeForOldVersion()
+        } catch(java.lang.NumberFormatException ex) {
+            log.info "version cannot be parsed as x.y.z"
         }
 
-        bootstrapOldVersionService.execChangeForOldVersion()
+        // Initialize RabbitMQ server
+        bootstrapUtilsService.initRabbitMq()
 
         log.info "create multiple IS and Retrieval..."
         bootstrapUtilsService.createMultipleIS()
-        bootstrapUtilsService.createMultipleRetrieval()
         bootstrapUtilsService.updateDefaultProcessingServer()
 
         bootstrapUtilsService.fillProjectConnections();
         bootstrapUtilsService.fillImageConsultations();
-
-        bootstrapUtilsService.initProcessingServerQueues()
 
         fixPlugins()
     }
@@ -217,8 +224,17 @@ class BootStrap {
         ImageGroupHDF5Service.metaClass.callIMSConversion = {
             SecUser currentUser, def imagesFilenames, String filename -> println "\n\n mocked callIMSConversion \n\n";
         }
-        ImageServerService.metaClass.getStorageSpaces = {
-            return [[used : 0, available : 10]]
+        ImageServerService.metaClass.crop = {
+            AbstractSlice slice, params, urlOnly, parametersOnly -> println "\n\n mocked crop \n\n";
+                return Files.readAllBytes(Paths.get("test/functional/be/cytomine/utils/images/crop.jpg"));
+        }
+        ImageServerService.metaClass.storageSpace = {
+            ImageServer is -> println "\n\n mocked storageSpace \n\n";
+            return [used : 1, available: 1];
+        }
+        ImageServerService.metaClass.downloadUri = {
+            AbstractImage ai -> println "\n\n mocked downloadUri \n\n";
+                return "https://www.google.com";
         }
         //mock services which use Retrieval
         ImageRetrievalService.metaClass.doRetrievalIndex = {
@@ -228,6 +244,10 @@ class BootStrap {
         //mock mail service
         CytomineMailService.metaClass.send = {
             String from, String[] to, String cc, String subject, String message, def attachment -> println "\n\n mocked mail send \n\n";
+        }
+
+        ImagePropertiesService.metaClass.extractUseful = {
+            AbstractImage abstractImage -> println "\n\n mocked extractUseful \n\n"; return null
         }
     }
 

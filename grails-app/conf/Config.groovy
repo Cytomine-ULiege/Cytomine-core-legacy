@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -26,7 +26,13 @@ environments {
     }
     development {
         // Update the file path so that it matches the generated configuration file in your bootstrap
-        grails.config.locations = ["file:${userHome}/dev/Cytomine-bootstrap/configs/core/cytomineconfig.groovy"]
+        grails.config.locations = [
+                "file:${userHome}/dev/Cytomine-bootstrap/configs/core/cytomineconfig.groovy",
+                "file:${userHome}/.grails/cytomineconfig.groovy"
+        ]
+    }
+    test {
+        grails.config.locations = ["file:${userHome}/.grails/cytomineconfig.groovy"]
     }
 }
 println "External configuration file : ${grails.config.locations}"
@@ -60,6 +66,7 @@ grails.mime.types = [
         jpg : 'image/jpeg',
         tiff : 'image/tiff',
         tif: 'image/tiff',
+        webp: 'image/webp',
         text: 'text/plain',
         js: 'text/javascript',
         rss: 'application/rss+xml',
@@ -190,55 +197,6 @@ grails.plugin.springsecurity.interceptUrlMap = [
         '/status/**':   ['IS_AUTHENTICATED_ANONYMOUSLY']
 ]
 
-/******************************************************************************
- * CAS config
- ******************************************************************************/
-
-/* Read CAS/LDAP config. A bad thing with Grails external config is that all config data from config properties file
-   is set AFTER ldap/cas config. So we read config data from file directly and we force flag (active)
-   def flag = readFromConfigFile()
-   if(flag) grails.config.flag = true
- */
-
-boolean cas = false
-if(configFile.exists()) {
-    config = new ConfigSlurper().parse(configFile.text)
-    cas = config.grails.plugin.springsecurity.cas.active
-}
-
-if(cas) {
-    println("enable CAS")
-    grails.plugin.springsecurity.cas.useSingleSignout = true
-    grails.plugin.springsecurity.cas.active = true
-    grails.plugin.springsecurity.ldap.active = true
-    grails.plugin.springsecurity.logout.afterLogoutUrl =''
-
-} else {
-    println("disable CAS")
-    grails.plugin.springsecurity.cas.useSingleSignout = false
-    grails.plugin.springsecurity.cas.active = false
-    grails.plugin.springsecurity.ldap.active = false
-    grails.plugin.springsecurity.interceptUrlMap.remove('/*')
-}
-grails.plugin.springsecurity.cas.loginUri = '/login'
-grails.plugin.springsecurity.cas.serverUrlPrefix = ''
-grails.plugin.springsecurity.cas.serviceUrl = 'http://localhost:8080/j_spring_cas_security_check'
-
-/******************************************************************************
- * LDAP config
- ******************************************************************************/
-grails.plugin.springsecurity.auth.loginFormUrl = '/'
-grails.plugin.springsecurity.ldap.search.base = ''
-grails.plugin.springsecurity.ldap.context.managerDn = ''
-grails.plugin.springsecurity.ldap.context.managerPassword = ''
-grails.plugin.springsecurity.ldap.context.server = ''
-grails.plugin.springsecurity.ldap.authorities.groupSearchBase = ''
-grails.plugin.springsecurity.ldap.authorities.ignorePartialResultException = true
-grails.plugin.springsecurity.ldap.authorities.retrieveDatabaseRoles = true
-grails.plugin.springsecurity.ldap.context.anonymousReadOnly = true
-grails.plugin.springsecurity.ldap.mapper.usePassword= true
-grails.plugin.springsecurity.ldap.mapper.userDetailsClass= 'inetOrgPerson'// 'org.springframework.security.ldap.userdetails.InetOrgPerson'
-
 grails.plugins.dynamicController.mixins = [
     'com.burtbeckwith.grails.plugins.appinfo.IndexControllerMixin':'com.burtbeckwith.appinfo_test.AdminManageController',
     'com.burtbeckwith.grails.plugins.appinfo.HibernateControllerMixin':'com.burtbeckwith.appinfo_test.AdminManageController',
@@ -259,7 +217,7 @@ grails.doc.license="Apache2"
 grails.doc.copyright="University of liège"
 grails.doc.footer="www.cytomine.org"
 grails.plugins.restapidoc.docVersion = "0.1"
-grails.plugins.restapidoc.basePath = "http://demo.cytomine.coop"
+grails.plugins.restapidoc.basePath = grails.serverURL
 grails.plugins.restapidoc.customClassName = "be.cytomine.api.doc.CustomResponseDoc"
 grails.plugins.restapidoc.controllerPrefix = "Rest"
 grails.plugins.restapidoc.grailsDomainDefaultType = "long"
@@ -337,7 +295,7 @@ environments {
         grails.plugin.springsecurity.basic.realmName = "Cytomine log"
         grails.resources.adhoc.patterns = ['/images/*', '/css/*', '/js/*', '/plugins/*']
 
-        grails.adminPassword="admin"
+        grails.adminPassword="adminadmin"
         grails.ImageServerPrivateKey="ABC"
         grails.ImageServerPublicKey="DEF"
         grails.adminPrivateKey="GHI"
@@ -349,6 +307,14 @@ environments {
     }
 }
 
+// RabbitMQ server
+grails.messageBrokerServerURL = "rabbitmq:5672"
+environments {
+    test {
+        grails.messageBrokerServerURL = "localhost:5673"
+    }
+}
+
 cytomine.customUI.global = [
         dashboard: ["ALL"],
         search : ["ROLE_ADMIN"],
@@ -357,7 +323,6 @@ cytomine.customUI.global = [
         storage : ["ROLE_USER","ROLE_ADMIN"],
         software : ["ROLE_USER", "ROLE_ADMIN"],
         activity : ["ALL"],
-        explore : ["ROLE_USER","ROLE_ADMIN"],
         admin : ["ROLE_ADMIN"],
         help : ["ALL"]
 ]
@@ -371,6 +336,21 @@ cytomine.customUI.project = [
         "project-activities-tab":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":false],
         "project-information-tab":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
         "project-configuration-tab":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":false],
+
+        //image details
+        "project-explore-image-overview":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        //"project-explore-image-status":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-description":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-tags":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-properties":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-attached-files":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-slide-preview":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-original-filename":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        /*"project-explore-image-format":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-vendor":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-size":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-resolution":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
+        "project-explore-image-magnification":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],*/
 
         //explore
         "project-explore-hide-tools":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
@@ -443,17 +423,14 @@ cytomine.customUI.project = [
         "project-users-heatmap-graph":["ADMIN_PROJECT":true,"CONTRIBUTOR_PROJECT":true],
 ]
 
-grails.client = "NO"
-
 storage_path="/data/images" //default path for image locations
-fast_data_path="/data/images" //default path for HDF5 files location (for ex: a SSD)
+//fast_data_path="/data/images" //default path for HDF5 files location (for ex: a SSD)
 cytomine.software.path.softwareImages = "/data/softwares/images"
+cytomine.software.path.softwareSources = "/data/softwares/code"
 cytomine.attachedFiles.path = "/data/attached"
 
 cytomine.middleware.rabbitmq.user = "router"
 cytomine.middleware.rabbitmq.password = "router"
-grails.messageBrokerServerURL = "rabbitmq:5672"
-grails.LTIConsumer = []
 
 //limitations
 cytomine.annotation.maxNumberOfPoint = 200
@@ -463,7 +440,6 @@ cytomine.jobdata.filesystem = false
 cytomine.jobdata.filesystemPath = "algo/data/"
 grails.readOnlyProjectsByDefault = false
 
-grails.retrieval.enabled=true
 grails.software.enabled=true
 
 
@@ -473,6 +449,10 @@ grails.notification.email = ""
 grails.notification.password = ""
 grails.notification.smtp.host = "smtp.gmail.com"
 grails.notification.smtp.port = "587"
+grails.notification.smtp.protocol = "smtp"
+grails.notification.smtp.starttls.required = "true"
+grails.notification.smtp.starttls.enable = "true"
+grails.notification.smtp.debug= "false"
 
 grails.instanceHostWebsite = "https://www.cytomine.org"
 grails.instanceHostSupportMail = "support@cytomine.coop"

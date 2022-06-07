@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -119,7 +119,7 @@ class ImageGroupHDF5Service  extends  ModelService{
         }
 
         imagesSequenceList.each {
-            maxBits = Math.max(maxBits, it.image.baseImage.bitDepth ?: 8)
+            maxBits = Math.max(maxBits, it.image.baseImage.bitPerSample ?: 8)
         }
 
         def body = [user: currentUser.id, files: imagesFilenames, dest: destination, id: id,

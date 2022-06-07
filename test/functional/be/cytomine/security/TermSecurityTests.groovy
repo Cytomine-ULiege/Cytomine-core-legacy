@@ -1,7 +1,7 @@
 package be.cytomine.security
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -116,8 +116,8 @@ class TermSecurityTests extends SecurityTestsAbstract {
       resAddUser = ProjectAPI.deleteUserProject(project.id,user2.id,USERNAME1,PASSWORD1)
       assert 200 == resAddUser.code
       //check if user 2 still can access
-      assert (200 == TermAPI.show(term.id,USERNAME2,PASSWORD2).code)
-      assert (200 == TermAPI.listByOntology(term.ontology.id,USERNAME2,PASSWORD2).code)
+      assert (403 == TermAPI.show(term.id,USERNAME2,PASSWORD2).code)
+      assert (403 == TermAPI.listByOntology(term.ontology.id,USERNAME2,PASSWORD2).code)
       //check if user 2 cannot access/update/delete
       assert (403 == TermAPI.update(term.id,term.encodeAsJSON(),USERNAME2,PASSWORD2).code)
 

@@ -1,7 +1,7 @@
 package be.cytomine.security
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -89,6 +89,8 @@ class SoftwareProjectSecurityTests extends SecurityTestsAbstract {
 
         //Get User 2
         User user2 = getUser2()
+
+        User admin = getUserAdmin()
 
         //Create project with user 1
         SoftwareProject softwareProject2 = BasicInstanceBuilder.getSoftwareProjectNotExist()

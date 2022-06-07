@@ -1,7 +1,7 @@
 package be.cytomine.api.image
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -39,7 +39,6 @@ class RestAbstractImageController extends RestController {
     def projectService
     def imageServerService
     def uploadedFileService
-    def sampleHistogramService
 
     @RestApiMethod(description="Get all image available for the current user", listing = true)
     @RestApiParams(params=[
@@ -160,8 +159,8 @@ class RestAbstractImageController extends RestController {
             parameters.contrast = params.double('contrast')
             parameters.gamma = params.double('gamma')
             parameters.bits = (params.bits == "max") ? "max" : params.int('bits')
-            parameters.refresh = params.boolean('refresh', false)
-            responseByteArray(imageServerService.thumb(abstractImage.referenceSlice, parameters))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.thumb(abstractImage, parameters, etag))
         } else {
             responseNotFound("Image", params.id)
         }
@@ -189,7 +188,8 @@ class RestAbstractImageController extends RestController {
             parameters.contrast = params.double('contrast')
             parameters.gamma = params.double('gamma')
             parameters.bits = (params.bits == "max") ? "max" : params.int('bits')
-            responseByteArray(imageServerService.thumb(abstractImage.referenceSlice, parameters))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.thumb(abstractImage, parameters, etag))
         } else {
             responseNotFound("Image", params.id)
         }
@@ -224,8 +224,9 @@ class RestAbstractImageController extends RestController {
             parameters.format = params.format
             parameters.label = params.label
             parameters.maxSize = params.int('maxSize', 256)
-            def associatedImage = imageServerService.label(abstractImage, parameters)
-            responseByteArray(associatedImage)
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            def associatedImage = imageServerService.label(abstractImage, parameters, etag)
+            responseImage(associatedImage)
         } else {
             responseNotFound("Image", params.id)
         }
@@ -234,51 +235,53 @@ class RestAbstractImageController extends RestController {
     def crop() {
         AbstractImage abstractImage = abstractImageService.read(params.long("id"))
         if (abstractImage && abstractImage.referenceSlice) {
-            responseByteArray(imageServerService.crop(abstractImage.referenceSlice, params))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.crop(abstractImage, params, false, false, etag))
         } else {
             responseNotFound("Image", params.id)
         }
     }
 
-    def windowUrl() {
-        AbstractImage abstractImage = abstractImageService.read(params.long("id"))
-        if (abstractImage && abstractImage.referenceSlice) {
-            String url = imageServerService.window(abstractImage.referenceSlice, params, true)
-            responseSuccess([url : url])
-        } else {
-            responseNotFound("Image", params.id)
-        }
-    }
+//    def windowUrl() {
+//        AbstractImage abstractImage = abstractImageService.read(params.long("id"))
+//        if (abstractImage && abstractImage.referenceSlice) {
+//            String url = imageServerService.window(abstractImage.referenceSlice, params, true)
+//            responseSuccess([url : url])
+//        } else {
+//            responseNotFound("Image", params.id)
+//        }
+//    }
 
     def window() {
         AbstractImage abstractImage = abstractImageService.read(params.long("id"))
         if (abstractImage && abstractImage.referenceSlice) {
-            responseByteArray(imageServerService.window(abstractImage.referenceSlice, params, false))
+            String etag = request.getHeader("If-None-Match") ?: request.getHeader("if-none-match")
+            responseImage(imageServerService.window(abstractImage, params, false, etag))
         } else {
             responseNotFound("Image", params.id)
         }
     }
 
-    def cameraUrl() {
-        AbstractImage abstractImage = abstractImageService.read(params.long("id"))
-        if (abstractImage && abstractImage.referenceSlice) {
-            params.withExterior = false
-            String url = imageServerService.window(abstractImage.referenceSlice, params, true)
-            responseSuccess([url : url])
-        } else {
-            responseNotFound("Image", params.id)
-        }
-    }
-
-    def camera() {
-        AbstractImage abstractImage = abstractImageService.read(params.long("id"))
-        if (abstractImage && abstractImage.referenceSlice) {
-            params.withExterior = false
-            responseByteArray(imageServerService.window(abstractImage.referenceSlice, params, false))
-        } else {
-            responseNotFound("Image", params.id)
-        }
-    }
+//    def cameraUrl() {
+//        AbstractImage abstractImage = abstractImageService.read(params.long("id"))
+//        if (abstractImage && abstractImage.referenceSlice) {
+//            params.withExterior = false
+//            String url = imageServerService.window(abstractImage.referenceSlice, params, true)
+//            responseSuccess([url : url])
+//        } else {
+//            responseNotFound("Image", params.id)
+//        }
+//    }
+//
+//    def camera() {
+//        AbstractImage abstractImage = abstractImageService.read(params.long("id"))
+//        if (abstractImage && abstractImage.referenceSlice) {
+//            params.withExterior = false
+//            responseImage(imageServerService.window(abstractImage.referenceSlice, params, false))
+//        } else {
+//            responseNotFound("Image", params.id)
+//        }
+//    }
 
     def download() {
         AbstractImage abstractImage = abstractImageService.read(params.long("id"))
@@ -366,34 +369,4 @@ class RestAbstractImageController extends RestController {
             responseNotFound("Image", params.id)
         }
     }
-
-    @RestApiMethod(description = "Compute histogram for the whole image")
-    @RestApiParams(params=[
-            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The image id")
-    ])
-    @RestApiResponseObject(objectIdentifier = "empty")
-    def extractHistogram() {
-        AbstractImage abstractImage = abstractImageService.read(params.long('id'))
-        if (abstractImage) {
-            sampleHistogramService.extractHistogram(abstractImage)
-            responseSuccess([:])
-        } else {
-            responseNotFound("Image", params.id)
-        }
-    }
-
-    @RestApiMethod(description = "Get histogram statistics for the whole image")
-    @RestApiParams(params=[
-            @RestApiParam(name="id", type="long", paramType = RestApiParamType.PATH, description = "The image id")
-    ])
-    @RestApiResponseObject(objectIdentifier = "empty")
-    def showHistogramStats() {
-        AbstractImage abstractImage = abstractImageService.read(params.long('id'))
-        if (abstractImage) {
-            responseSuccess(sampleHistogramService.histogramStats(abstractImage))
-        } else {
-            responseNotFound("Image", params.id)
-        }
-    }
-
 }

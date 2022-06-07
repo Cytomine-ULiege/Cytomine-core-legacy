@@ -1,7 +1,7 @@
 package be.cytomine.security
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -121,7 +121,7 @@ class TagDomainAssociationSecurityTests extends SecurityTestsAbstract {
         getUser2()
 
         project.mode = Project.EditingMode.READ_ONLY
-        project.save(true)
+        BasicInstanceBuilder.saveDomain(project)
 
         ProjectAPI.addUserProject(project.id,user2.id,SecurityTestsAbstract.USERNAME1,SecurityTestsAbstract.PASSWORD1)
 
@@ -138,14 +138,14 @@ class TagDomainAssociationSecurityTests extends SecurityTestsAbstract {
         assert result.code == 403
 
         project.mode = Project.EditingMode.RESTRICTED
-        project.save(true)
+        BasicInstanceBuilder.saveDomain(project)
         result = TagDomainAssociationAPI.create(association2.encodeAsJSON(), association2.domainClassName, association2.domainIdent, USERNAME2, PASSWORD2)
         assert result.code == 403
         result = TagDomainAssociationAPI.create(association3.encodeAsJSON(), association3.domainClassName, association3.domainIdent, USERNAME2, PASSWORD2)
         assert result.code == 403
 
         project.mode = Project.EditingMode.CLASSIC
-        project.save(true)
+        BasicInstanceBuilder.saveDomain(project)
 
         result = TagDomainAssociationAPI.create(association2.encodeAsJSON(), association2.domainClassName, association2.domainIdent, USERNAME2, PASSWORD2)
         assert result.code == 403 // even in classic mode, simple user cannot change project parameter
@@ -153,7 +153,7 @@ class TagDomainAssociationSecurityTests extends SecurityTestsAbstract {
         assert result.code == 200
 
         project.mode = Project.EditingMode.RESTRICTED
-        project.save(true)
+        BasicInstanceBuilder.saveDomain(project)
 
         ProjectAPI.addAdminProject(project.id,user2.id,SecurityTestsAbstract.USERNAME1,SecurityTestsAbstract.PASSWORD1)
 
@@ -260,8 +260,11 @@ class TagDomainAssociationSecurityTests extends SecurityTestsAbstract {
         assert result.code == 200
         association2 = result.data
 
+        def slice = BasicInstanceBuilder.getSliceInstanceNotExist(BasicInstanceBuilder.getImageInstanceNotExist(project, true), true)
         def algoAnnot = BasicInstanceBuilder.getAlgoAnnotationNotExist()
         algoAnnot.project = project
+        algoAnnot.slice = slice
+        algoAnnot.image = slice.image
         ProjectAPI.addUserProject(project.id,algoAnnot.user.user.id,SecurityTestsAbstract.USERNAME1,SecurityTestsAbstract.PASSWORD1)
         result = AlgoAnnotationAPI.create(algoAnnot.encodeAsJSON(), algoAnnot.user.username, 'PasswordUserJob')
         algoAnnot = result.data

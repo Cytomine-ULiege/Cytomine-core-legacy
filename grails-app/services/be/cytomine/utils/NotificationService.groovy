@@ -1,7 +1,7 @@
 package be.cytomine.utils
 
 /*
-* Copyright (c) 2009-2019. Authors: see NOTICE file.
+* Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -90,6 +90,7 @@ class NotificationService {
                 null,
                 (String[]) users.collect{it.getEmail()},
                 null,
+                null,
                 "Cytomine : a new image is available",
                 message.toString(),
                 attachments)
@@ -104,7 +105,7 @@ class NotificationService {
                 username : guestUser.getUsername(),
                 tokenKey : forgotPasswordToken.getTokenKey(),
                 expiryDate : forgotPasswordToken.getExpiryDate(),
-                by: grailsApplication.config.grails.UIURL,
+                by: grailsApplication.config.grails.serverURL,
                 website: grailsApplication.config.grails.instanceHostWebsite,
                 mailFrom: grailsApplication.config.grails.instanceHostSupportMail,
                 phoneNumber: grailsApplication.config.grails.instanceHostPhoneNumber
@@ -114,21 +115,20 @@ class NotificationService {
                 null,
                 (String[]) [guestUser.getEmail()],
                 null,
+                null,
                 mailTitle,
-                welcomeMessage,
-                null)
+                welcomeMessage)
     }
 
     def notifyShareAnnotation(User sender, def receiversEmail, def request, def attachments, def cid) {
         String subject = request.subject
         String shareMessage = renderService.createShareMessage([
                 from: request.from,
-                to: request.to,
                 comment: request.comment,
                 annotationURL: request.annotationURL,
-                shareAnnotationURL: request.shareAnnotationURL,
-                by: grailsApplication.config.grails.UIURL,
+                shareAnnotationURL : request.shareAnnotationURL,
                 cid : cid,
+                by: grailsApplication.config.grails.serverURL,
                 website: grailsApplication.config.grails.instanceHostWebsite,
                 mailFrom: grailsApplication.config.grails.instanceHostSupportMail,
                 phoneNumber: grailsApplication.config.grails.instanceHostPhoneNumber
@@ -136,8 +136,9 @@ class NotificationService {
 
         cytomineMailService.send(
                 cytomineMailService.NO_REPLY_EMAIL,
+                [sender.getEmail()] as String[],
+                null,
                 receiversEmail,
-                sender.getEmail(),
                 subject,
                 shareMessage,
                 attachments)
@@ -146,7 +147,7 @@ class NotificationService {
     def notifyForgotUsername(User user) {
         String message = renderService.createForgotUsernameMessage([
                 username : user.getUsername(),
-                by: grailsApplication.config.grails.UIURL,
+                by: grailsApplication.config.grails.serverURL,
                 website: grailsApplication.config.grails.instanceHostWebsite,
                 mailFrom: grailsApplication.config.grails.instanceHostSupportMail,
                 phoneNumber: grailsApplication.config.grails.instanceHostPhoneNumber
@@ -154,7 +155,8 @@ class NotificationService {
         cytomineMailService.send(
                 cytomineMailService.NO_REPLY_EMAIL,
                 (String[]) [user.getEmail()],
-                "",
+                null,
+                null,
                 "Cytomine : your username is $user.username",
                 message)
     }
@@ -164,7 +166,7 @@ class NotificationService {
                 username : user.getUsername(),
                 tokenKey : forgotPasswordToken.getTokenKey(),
                 expiryDate : forgotPasswordToken.getExpiryDate(),
-                by: grailsApplication.config.grails.UIURL,
+                by: grailsApplication.config.grails.serverURL,
                 website: grailsApplication.config.grails.instanceHostWebsite,
                 mailFrom: grailsApplication.config.grails.instanceHostSupportMail,
                 phoneNumber: grailsApplication.config.grails.instanceHostPhoneNumber
@@ -173,9 +175,9 @@ class NotificationService {
         cytomineMailService.send(
                 cytomineMailService.NO_REPLY_EMAIL,
                 (String[]) [user.getEmail()],
-                "",
+                null,
+                null,
                 "Cytomine : reset your password",
-                message,
-                null)
+                message)
     }
 }
