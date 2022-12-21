@@ -33,6 +33,8 @@ class PresetChannel extends CytomineDomain implements Serializable {
     Boolean inverted
     Boolean intMinMax
     Boolean logScale
+    Boolean visible
+    String color
 
     static constraints = {
         gamma(nullable: true)
@@ -42,6 +44,8 @@ class PresetChannel extends CytomineDomain implements Serializable {
         inverted(nullable: true)
         intMinMax(nullable: true)
         logScale(nullable: true)
+        visible(nullable: true)
+        color(nullable: true)
     }
 
     static PresetChannel insertDataIntoDomain(def json, def domain = new PresetChannel()) throws CytomineException {
@@ -60,6 +64,8 @@ class PresetChannel extends CytomineDomain implements Serializable {
         domain.inverted = JSONUtils.getJSONAttrBoolean(json, 'inverted', null)
         domain.intMinMax = JSONUtils.getJSONAttrBoolean(json, 'intMinMax', null)
         domain.logScale = JSONUtils.getJSONAttrBoolean(json, 'logScale', null)
+        domain.visible = JSONUtils.getJSONAttrBoolean(json, 'visible', null)
+        domain.color = JSONUtils.getJSONAttrStr(json, 'color', false)
 
         return domain
     }
@@ -77,6 +83,8 @@ class PresetChannel extends CytomineDomain implements Serializable {
         returnArray['inverted'] = pc.inverted
         returnArray['intMinMax'] = pc.intMinMax
         returnArray['logScale'] = pc.logScale
+        returnArray['visible'] = pc.visible
+        returnArray['color'] = pc.color
 
         return returnArray
     }
