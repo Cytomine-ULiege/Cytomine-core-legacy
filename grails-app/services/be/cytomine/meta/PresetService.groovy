@@ -16,13 +16,16 @@ package be.cytomine.meta
  * limitations under the License.
  */
 
+import be.cytomine.command.AddCommand
 import be.cytomine.command.DeleteCommand
 import be.cytomine.command.EditCommand
 import be.cytomine.command.Transaction
 import be.cytomine.project.Project
 import be.cytomine.security.SecUser
+import be.cytomine.security.User
 import be.cytomine.utils.ModelService
 import be.cytomine.utils.Task
+import grails.converters.JSON
 
 import static org.springframework.security.acls.domain.BasePermission.READ
 
@@ -30,10 +33,15 @@ class PresetService extends ModelService {
 
     static transactional = true
 
+    def cytomineService
     def securityACLService
 
     def currentDomain() {
         return Preset
+    }
+
+    def getStringParamsI18n(def domain) {
+        return [domain.id, domain.project.name, domain.user.username]
     }
 
     Preset read(def id) {
@@ -46,7 +54,27 @@ class PresetService extends ModelService {
     }
 
     def list(Project project) {
-        return Preset.findAllByProject(project)
+        return Preset.findAllByProjectAndDeletedIsNull(project)
+    }
+
+    def add(def json) {
+        securityACLService.check(json.project, Project, READ)
+        securityACLService.checkisNotReadOnly(json.project, Project)
+
+        SecUser currentUser = cytomineService.getCurrentUser()
+        json.user = currentUser.id
+
+        def project = Project.read(json.project)
+        def user = User.read(json.user)
+        def alreadyExist = Preset.findByProjectAndUser(project, user)
+
+        if (alreadyExist) {
+            def jsonNewData = JSON.parse(alreadyExist.encodeAsJSON())
+            jsonNewData.deleted = null
+            return executeCommand(new EditCommand(user: currentUser), alreadyExist, jsonNewData)
+        }
+
+        return executeCommand(new AddCommand(user: currentUser), null, json)
     }
 
     def update(Preset domain, def jsonNewData) {

@@ -18,9 +18,7 @@ package be.cytomine.meta
 
 import be.cytomine.CytomineDomain
 import be.cytomine.Exception.CytomineException
-import be.cytomine.image.ImageInstance
 import be.cytomine.project.Project
-import be.cytomine.security.SecUser
 import be.cytomine.security.User
 import be.cytomine.utils.JSONUtils
 
@@ -28,31 +26,8 @@ class Preset extends CytomineDomain implements Serializable {
 
     Project project
     User user
-    ImageInstance image
 
-    String adjustment
-    String scale
-
-    Integer min
-    Integer max
-    Integer brightness
-    Integer contrast
-    Double gamma
-    Boolean inverse
-
-    static constraints = {
-        adjustment(nullable: false)
-        scale(nullable: false)
-
-        min(nullable: false)
-        max(nullable: false)
-
-        brightness(nullable: false)
-        contrast(nullable: false)
-        gamma(nullable: false)
-
-        inverse(nullable: false)
-    }
+    static constraints = {}
 
     static Preset insertDataIntoDomain(def json, def domain = new Preset()) throws CytomineException {
         domain.id = JSONUtils.getJSONAttrLong(json, 'id', null)
@@ -62,19 +37,6 @@ class Preset extends CytomineDomain implements Serializable {
 
         domain.project = JSONUtils.getJSONAttrDomain(json, 'project', new Project(), true)
         domain.user = JSONUtils.getJSONAttrDomain(json, 'user', new User(), true)
-        domain.image = JSONUtils.getJSONAttrDomain(json, 'image', new ImageInstance(), true)
-
-        domain.adjustment = JSONUtils.getJSONAttrStr(json, 'adjustment', true)
-        domain.scale = JSONUtils.getJSONAttrStr(json, 'scale', true)
-
-        domain.min = JSONUtils.getJSONAttrInteger(json, 'min', 0)
-        domain.max = JSONUtils.getJSONAttrInteger(json, 'max', 0)
-        domain.brightness = JSONUtils.getJSONAttrInteger(json, 'brightness', 0)
-        domain.contrast = JSONUtils.getJSONAttrInteger(json, 'contrast', 0)
-
-        domain.gamma = JSONUtils.getJSONAttrDouble(json, 'gamma', 0.0)
-
-        domain.inverse = JSONUtils.getJSONAttrBoolean(json, 'inverse', false)
 
         return domain
     }
@@ -84,21 +46,11 @@ class Preset extends CytomineDomain implements Serializable {
 
         returnArray['project'] = preset.project.id
         returnArray['user'] = preset.user.id
-        returnArray['image'] = preset.image.id
-
-        returnArray['adjustment'] = preset.adjustment
-        returnArray['scale'] = preset.scale
-        returnArray['min'] = preset.min
-        returnArray['max'] = preset.max
-        returnArray['brightness'] = preset.brightness
-        returnArray['contrast'] = preset.contrast
-        returnArray['gamma'] = preset.gamma
-        returnArray['inverse'] = preset.inverse
 
         return returnArray
     }
 
     CytomineDomain container() {
-        return project.container();
+        return project.container()
     }
 }

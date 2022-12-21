@@ -21,7 +21,7 @@ class PresetUrlMappings {
             action = [POST: 'add']
         }
         "/api/preset/$id.$format"(controller: 'restPreset') {
-            action = [GET: 'show', PUT: 'update', DELETE: 'delete']
+            action = [GET: 'show', DELETE: 'delete']
         }
         "/api/project/$id/preset.$format"(controller: 'restPreset') {
             action = [GET: 'listByProject']
