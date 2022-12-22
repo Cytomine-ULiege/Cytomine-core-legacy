@@ -1,7 +1,5 @@
 package be.cytomine.meta
 
-import be.cytomine.command.AddCommand
-
 /*
  * Copyright (c) 2009-2022. Authors: see NOTICE file.
  *
@@ -18,6 +16,7 @@ import be.cytomine.command.AddCommand
  * limitations under the License.
  */
 
+import be.cytomine.command.AddCommand
 import be.cytomine.command.DeleteCommand
 import be.cytomine.command.EditCommand
 import be.cytomine.command.Transaction
@@ -87,6 +86,6 @@ class PresetChannelService extends ModelService {
         SecUser currentUser = cytomineService.getCurrentUser()
         securityACLService.checkFullOrRestrictedForOwner(domain.container(), currentUser)
 
-        return new DeleteCommand(user: currentUser, transaction: transaction)
+        return executeCommand(new DeleteCommand(user: currentUser, transaction: transaction), domain, null)
     }
 }
