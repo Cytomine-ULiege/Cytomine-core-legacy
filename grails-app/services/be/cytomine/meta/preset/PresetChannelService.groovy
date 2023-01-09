@@ -1,4 +1,4 @@
-package be.cytomine.meta
+package be.cytomine.meta.preset
 
 /*
  * Copyright (c) 2009-2022. Authors: see NOTICE file.

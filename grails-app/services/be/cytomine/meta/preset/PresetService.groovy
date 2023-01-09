@@ -1,4 +1,4 @@
-package be.cytomine.meta
+package be.cytomine.meta.preset
 
 /*
  * Copyright (c) 2009-2022. Authors: see NOTICE file.
@@ -20,7 +20,7 @@ import be.cytomine.command.AddCommand
 import be.cytomine.command.DeleteCommand
 import be.cytomine.command.EditCommand
 import be.cytomine.command.Transaction
-import be.cytomine.image.ImageInstance
+import be.cytomine.project.Project
 import be.cytomine.security.SecUser
 import be.cytomine.security.User
 import be.cytomine.utils.ModelService
@@ -29,8 +29,7 @@ import grails.converters.JSON
 
 import static org.springframework.security.acls.domain.BasePermission.READ
 
-
-class PresetLayerService extends ModelService {
+class PresetService extends ModelService {
 
     static transactional = true
 
@@ -38,34 +37,37 @@ class PresetLayerService extends ModelService {
     def securityACLService
 
     def currentDomain() {
-        return PresetLayer
+        return Preset
     }
 
     def getStringParamsI18n(def domain) {
-        return [domain.id, domain.preset.project.name, domain.image.instanceFilename]
+        return [domain.id, domain.project.name, domain.user.username]
     }
 
-    PresetLayer read(def id) {
-        PresetLayer pl = PresetLayer.read(id)
-        if (pl) {
-            securityACLService.check(pl, READ)
+    Preset read(def id) {
+        Preset preset = Preset.read(id)
+        if (preset) {
+            securityACLService.check(preset, READ)
         }
 
-        return pl
+        return preset
     }
 
-    def list(ImageInstance image) {
-        return PresetLayer.findAllByImage(image)
+    def list(Project project) {
+        return Preset.findAllByProjectAndDeletedIsNull(project)
     }
 
     def add(def json) {
-        securityACLService.check(json.preset, Preset, READ)
+        securityACLService.check(json.project, Project, READ)
+        securityACLService.checkisNotReadOnly(json.project, Project)
 
         SecUser currentUser = cytomineService.getCurrentUser()
+        json.user = currentUser.id
 
-        def preset = Preset.read(json.preset)
-        def image = ImageInstance.read(json.image)
-        def alreadyExist = PresetLayer.findByPresetAndImageAndUser(preset, image, User.get(json.user))
+        def project = Project.read(json.project)
+        def user = User.read(json.user)
+        def alreadyExist = Preset.findByProjectAndUser(project, user)
+
         if (alreadyExist) {
             def jsonNewData = JSON.parse(alreadyExist.encodeAsJSON())
             jsonNewData.deleted = null
@@ -75,18 +77,20 @@ class PresetLayerService extends ModelService {
         return executeCommand(new AddCommand(user: currentUser), null, json)
     }
 
-    def update(PresetLayer domain, def jsonNewData) {
+    def update(Preset domain, def jsonNewData) {
         securityACLService.check(domain.container(), READ)
-        securityACLService.check(jsonNewData.preset, Preset, READ)
+        securityACLService.check(jsonNewData.project, Project, READ)
+        securityACLService.checkFullOrRestrictedForOwner(domain.container(), domain.user)
         securityACLService.checkisNotReadOnly(domain.container())
+        securityACLService.checkisNotReadOnly(jsonNewData.project, Project)
 
         return executeCommand(new EditCommand(user: cytomineService.getCurrentUser()), domain, jsonNewData)
     }
 
-    def delete(PresetLayer domain, Transaction transaction = null, Task task = null, boolean printMessage = true) {
+    def delete(Preset domain, Transaction transaction = null, Task task = null, boolean printMessage = true) {
+        securityACLService.checkFullOrRestrictedForOwner(domain.container(), domain.user)
         SecUser currentUser = cytomineService.getCurrentUser()
-        securityACLService.checkFullOrRestrictedForOwner(domain.container(), currentUser)
 
-        return executeCommand(new DeleteCommand(user: currentUser, transaction: transaction), domain, null)
+        return new DeleteCommand(user: currentUser, transaction: transaction)
     }
 }

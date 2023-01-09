@@ -1,4 +1,4 @@
-package be.cytomine.api.meta
+package be.cytomine.api.meta.preset
 
 /*
  * Copyright (c) 2009-2022. Authors: see NOTICE file.
@@ -17,7 +17,7 @@ package be.cytomine.api.meta
  */
 
 import be.cytomine.api.RestController
-import be.cytomine.meta.Preset
+import be.cytomine.meta.preset.Preset
 import be.cytomine.project.Project
 import grails.converters.JSON
 import org.restapidoc.annotation.RestApiMethod

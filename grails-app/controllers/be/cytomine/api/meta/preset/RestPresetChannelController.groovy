@@ -1,4 +1,4 @@
-package be.cytomine.api.meta
+package be.cytomine.api.meta.preset
 
 /*
  * Copyright (c) 2009-2022. Authors: see NOTICE file.
@@ -18,63 +18,62 @@ package be.cytomine.api.meta
 
 import be.cytomine.api.RestController
 import be.cytomine.image.ImageInstance
-import be.cytomine.meta.PresetLayer
+import be.cytomine.meta.preset.PresetChannel
 import grails.converters.JSON
 import org.restapidoc.annotation.RestApiMethod
 import org.restapidoc.annotation.RestApiParam
 import org.restapidoc.annotation.RestApiParams
 import org.restapidoc.pojo.RestApiParamType
 
-class RestPresetLayerController extends RestController {
+class RestPresetChannelController extends RestController {
 
     def imageInstanceService
-    def presetLayerService
+    def presetChannelService
 
-    @RestApiMethod(description = 'Get a preset layer')
+    @RestApiMethod(description = 'Get a preset channel')
     @RestApiParams(params = [
-            @RestApiParam(name = 'id', type = 'long', paramType = RestApiParamType.PATH, description = 'The preset layer id')
+            @RestApiParam(name = 'id', type = 'long', paramType = RestApiParamType.PATH, description = 'The preset channel id')
     ])
     def show() {
-        PresetLayer pl = presetLayerService.read(params.long('id'))
-        if (!pl) {
-            responseNotFound('PresetLayer', params.id)
+        PresetChannel pc = presetChannelService.read(params.long('id'))
+        if (!pc) {
+            responseNotFound('PresetChannel', params.id)
         }
 
-        responseSuccess(pl)
+        responseSuccess(pc)
     }
 
-    @RestApiMethod(description = 'Add a new preset layer')
+    @RestApiMethod(description = 'Add a new preset channel')
     def add() {
-        add(presetLayerService, request.JSON)
+        add(presetChannelService, request.JSON)
     }
 
-    @RestApiMethod(description = 'Update a preset layer')
+    @RestApiMethod(description = 'Update a preset channel')
     @RestApiParams(params = [
-            @RestApiParam(name = 'id', type = 'long', paramType = RestApiParamType.PATH, description = 'The preset layer id')
+            @RestApiParam(name = 'id', type = 'long', paramType = RestApiParamType.PATH, description = 'The preset channel id')
     ])
     def update() {
-        update(presetLayerService, request.JSON)
+        update(presetChannelService, request.JSON)
     }
 
-    @RestApiMethod(description = 'Delete a preset layer')
+    @RestApiMethod(description = 'Delete a preset channel')
     @RestApiParams(params = [
-            @RestApiParam(name = 'id', type = 'long', paramType = RestApiParamType.PATH, description = 'The preset layer id')
+            @RestApiParam(name = 'id', type = 'long', paramType = RestApiParamType.PATH, description = 'The preset channel id')
     ])
     def delete() {
-        delete(presetLayerService, JSON.parse("{id : $params.id}"), null)
+        delete(presetChannelService, JSON.parse("{id : $params.id}"), null)
     }
 
-    @RestApiMethod(description = 'Get all the preset layers for an image instance', listing = true)
+    @RestApiMethod(description = 'Get all the preset channels for an image instance', listing = true)
     @RestApiParams(params = [
             @RestApiParam(name = 'id', type = 'long', paramType = RestApiParamType.PATH, description = 'The image instance id')
     ])
     def listByImage() {
         ImageInstance image = imageInstanceService.read(params.id)
         if (!image) {
-            responseNotFound('PresetLayer', 'ImageInstance', params.id)
+            responseNotFound('PresetChannel', 'ImageInstance', params.id)
         }
 
-        responseSuccess(presetLayerService.list(image))
+        responseSuccess(presetChannelService.list(image))
     }
-
 }
