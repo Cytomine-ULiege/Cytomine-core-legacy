@@ -64,7 +64,7 @@ jobs:
           - 27017:27017
 
       postgres:
-        image: cytomineuliege/postgres:${{ vars.POSTGRES_VERSION }}
+        image: cytomine/postgis:${{ vars.POSTGRES_VERSION }}
         ports:
           - 5432:5432
         options: >-
