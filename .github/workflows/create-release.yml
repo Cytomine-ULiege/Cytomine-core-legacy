@@ -123,3 +123,27 @@ jobs:
             } catch (error) {
               core.setFailed(error.message);
             }
+
+      - name: Create empty Rest API doc asset
+        run: touch restapidoc.json
+
+      - name: Upload Rest API doc asset
+        uses: actions/github-script@v6
+        env:
+          name: restapidoc.json
+          release_id: ${{ needs.create-release.outputs.release_id }}
+        with:
+          script: |
+            const fs = require('fs');
+
+            try {
+              github.rest.repos.uploadReleaseAsset({
+                data: fs.readFileSync(process.env.name),
+                name: process.env.name,
+                owner: context.repo.owner,
+                release_id: process.env.release_id,
+                repo: context.repo.repo,
+              });
+            } catch (error) {
+              core.setFailed(error.message);
+            }
