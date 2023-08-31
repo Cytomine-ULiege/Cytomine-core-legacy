@@ -145,3 +145,19 @@ jobs:
             } catch (error) {
               core.setFailed(error.message);
             }
+
+  upload-tag:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Save tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          echo $TAG > ./tag.txt
+
+      - name: Upload tag
+        uses: actions/upload-artifact@v3
+        with:
+          name: tag.txt
+          path: ./
