@@ -56,8 +56,6 @@ jobs:
 
   build-push:
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ needs.get-tag.outputs.tag }}
     needs:
       - get-tag
 
@@ -76,6 +74,8 @@ jobs:
 
       - name: Build and push
         uses: docker/build-push-action@v4
+        env:
+          TAG: ${{ needs.get-tag.outputs.tag }}
         with:
           build-args: |
             CYTOMINE_CORE_VERSION=${{ env.TAG }}
