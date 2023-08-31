@@ -12,7 +12,7 @@ jobs:
     env:
       TAG: tag.txt
     outputs:
-      tag: ${{ steps.extract-tag.outputs.result }}
+      tag: ${{ steps.export-tag.outputs.tag }}
 
     steps:
       - name: Download tag
@@ -53,6 +53,10 @@ jobs:
           script: |
             const fs = require('fs');
             return Number(fs.readFileSync(process.env.tag));
+      
+      - name: Export tag
+        id: export-tag
+        run: echo "release_id=${{ steps.extract-tag.outputs.result }}" >> $GITHUB_OUTPUT
 
   build-push:
     runs-on: ubuntu-latest
