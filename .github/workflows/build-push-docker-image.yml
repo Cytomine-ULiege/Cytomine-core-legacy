@@ -12,7 +12,7 @@ jobs:
     env:
       TAG: tag.txt
     outputs:
-      tag: ${{ steps.extract-tag.outputs.result }}
+      tag: ${{ steps.extract-tag.outputs.tag }}
 
     steps:
       - name: Download tag
@@ -41,23 +41,14 @@ jobs:
             let fs = require('fs');
             fs.writeFileSync(`${process.env.GITHUB_WORKSPACE}/tag.zip`, Buffer.from(download.data));
 
-      - name: Unzip tag
-        run: unzip tag.zip
-
       - name: Extract tag
         id: extract-tag
-        uses: actions/github-script@v6
-        env:
-          tag: ${{ env.TAG }}
-        with:
-          script: |
-            const fs = require('fs');
-            return Number(fs.readFileSync(process.env.tag));
+        run: |
+          unzip tag.zip
+          echo "tag=$(cat ${{ env.TAG }})" >> $GITHUB_OUTPUT
 
   build-push:
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ needs.get-tag.outputs.tag }}
     needs:
       - get-tag
 
@@ -76,6 +67,8 @@ jobs:
 
       - name: Build and push
         uses: docker/build-push-action@v4
+        env:
+          TAG: ${{ needs.get-tag.outputs.tag }}
         with:
           build-args: |
             CYTOMINE_CORE_VERSION=${{ env.TAG }}
