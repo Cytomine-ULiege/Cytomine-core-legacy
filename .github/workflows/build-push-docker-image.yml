@@ -7,8 +7,35 @@ on:
       - completed
 
 jobs:
-  build:
+  get-tag:
     runs-on: ubuntu-latest
+    env:
+      TAG: tag.txt
+    outputs:
+      tag: ${{ steps.extract-tag.outputs.result }}
+
+    steps:
+      - name: Download tag
+        uses: actions/download-artifact@v3
+        with:
+          name: ${{ env.TAG }}
+
+      - name: Extract tag
+        id: extract-tag
+        uses: actions/github-script@v6
+        env:
+          tag: ${{ env.TAG }}
+        with:
+          script: |
+            const fs = require('fs');
+            return Number(fs.readFileSync(process.env.tag));
+
+  build-push:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.get-tag.outputs.tag }}
+    needs:
+      - get-tag
 
     steps:
       - name: Set up the repository
@@ -27,8 +54,8 @@ jobs:
         uses: docker/build-push-action@v4
         with:
           build-args: |
-            CYTOMINE_CORE_VERSION=${{ github.ref_name }}
+            CYTOMINE_CORE_VERSION=${{ env.TAG }}
           context: ./docker/
           file: ./docker/Dockerfile
           push: true
-          tags: cytomineuliege/core:${{ github.ref_name }}
+          tags: cytomineuliege/core:${{ env.TAG }}
