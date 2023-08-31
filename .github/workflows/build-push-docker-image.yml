@@ -16,9 +16,33 @@ jobs:
 
     steps:
       - name: Download tag
-        uses: actions/download-artifact@v3
+        uses: actions/github-script@v6
+        env:
+          tag: ${{ env.TAG }}
         with:
-          name: ${{ env.TAG }}
+          script: |
+            let artifacts = await github.rest.actions.listWorkflowRunArtifacts({
+               owner: context.repo.owner,
+               repo: context.repo.repo,
+               run_id: context.payload.workflow_run.id,
+            });
+
+            let artifact = artifacts.data.artifacts.filter((artifact) => {
+              return artifact.name == process.env.tag;
+            })[0];
+
+            let download = await github.rest.actions.downloadArtifact({
+               owner: context.repo.owner,
+               repo: context.repo.repo,
+               artifact_id: artifact.id,
+               archive_format: 'zip',
+            });
+
+            let fs = require('fs');
+            fs.writeFileSync(`${process.env.GITHUB_WORKSPACE}/tag.zip`, Buffer.from(download.data));
+
+      - name: Unzip tag
+        run: unzip tag.zip
 
       - name: Extract tag
         id: extract-tag
