@@ -2,12 +2,9 @@ name: Build and push Docker image
 
 on:
   workflow_run:
-    workflows:
-      - Create release
+    workflows: [Create release]
     types:
       - completed
-    branches:
-      - master
 
 jobs:
   build:
