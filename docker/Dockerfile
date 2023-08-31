@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2009-2022. Authors: see NOTICE file.
+# Copyright (c) 2009-2023. Authors: see NOTICE file.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,41 +14,69 @@
 # limitations under the License.
 #
 
-FROM tomcat:9.0-jdk8-openjdk
+ARG CYTOMINE_CORE_URL=https://github.com/Cytomine-ULiege/Cytomine-core/releases/download
+ARG CYTOMINE_CORE_VERSION
+ARG LOGROTATE_URL=https://github.com/logrotate/logrotate/releases/download
+ARG LOGROTATE_VERSION=3.18.0
+ARG UBUNTU_VERSION=22.04
 
-MAINTAINER Cytomine SCRLFS "support@cytomine.coop"
+#######################################################################################
+# Stage: download dependencies
 
+FROM ubuntu:${UBUNTU_VERSION} as deps-downloader
+
+ARG LOGROTATE_URL
+ARG LOGROTATE_VERSION
+
+RUN apt-get update -y && apt-get -y install \
+      autoconf \
+      automake \
+      build-essential \
+      libpopt-dev \
+      libtool \
+      logrotate \
+      make \
+      wget \
+      xz-utils
+
+RUN sed -i "/su root syslog/c\su root root" /etc/logrotate.conf
+ENV LANG C.UTF-8
+ENV DEBIAN_FRONTEND noninteractive
+
+RUN cd /tmp/ && wget ${LOGROTATE_URL}/${LOGROTATE_VERSION}/logrotate-${LOGROTATE_VERSION}.tar.xz && tar -xJf logrotate-${LOGROTATE_VERSION}.tar.xz
+RUN cd /tmp/logrotate-${LOGROTATE_VERSION} && autoreconf -fiv && ./configure && make
+RUN cp /tmp/logrotate-${LOGROTATE_VERSION}/logrotate /usr/sbin/logrotate
+
+#######################################################################################
+# Stage: Cytomine core image
+
+FROM tomcat:9.0-jdk8-openjdk-slim-bullseye AS production
+
+ARG CYTOMINE_CORE_URL
+ARG CYTOMINE_CORE_VERSION
+ARG LOGROTATE_VERSION
 
 # base librairies and configuration
 RUN apt-get update -y && apt-get -y install \
-      build-essential \
-      locate \
       logrotate \
-      net-tools \
-      unzip \
       wget
 
 RUN sed -i "/su root syslog/c\su root root" /etc/logrotate.conf
 ENV LANG C.UTF-8
 ENV DEBIAN_FRONTEND noninteractive
 
-
-#tomcat configuration
-
-RUN apt-get -y update && apt-get install -y autoconf automake libpopt-dev libtool make xz-utils
-RUN cd /tmp/ && wget https://github.com/logrotate/logrotate/releases/download/3.18.0/logrotate-3.18.0.tar.xz && tar -xJf logrotate-3.18.0.tar.xz
-RUN cd /tmp/logrotate-3.18.0 && autoreconf -fiv && ./configure && make
-
-RUN cp /tmp/logrotate-3.18.0/logrotate /usr/sbin/logrotate
-
+COPY --from=deps-downloader --chmod=774 /tmp/logrotate-${LOGROTATE_VERSION}/logrotate /usr/sbin/logrotate
 
 # core specificities
 
 RUN ln -s /usr/local/tomcat /var/lib/tomcat9 #for backward compatibility
 RUN ln -s /usr/share/tomcat9/.grails /root/.grails #for backward compatibility
 
-RUN rm -rf /var/lib/tomcat9/webapps/* && cd /var/lib/tomcat9/webapps/  && wget https://github.com/cytomine/Cytomine-core/releases/download/v3.2.2/Core.war -O ROOT.war
-RUN cd /var/lib/tomcat9/  && wget https://github.com/cytomine/Cytomine-core/releases/download/v3.2.2/restapidoc.json -O restapidoc.json
+RUN rm -rf /var/lib/tomcat9/webapps/* \
+      && cd /var/lib/tomcat9/webapps/ \
+      && wget ${CYTOMINE_CORE_URL}/${CYTOMINE_CORE_VERSION}/cytomine-core-${CYTOMINE_CORE_VERSION}.war -O ROOT.war
+RUN cd /var/lib/tomcat9/ \
+      && wget ${CYTOMINE_CORE_URL}/${CYTOMINE_CORE_VERSION}/restapidoc.json -O restapidoc.json
 
 RUN mkdir -p /usr/share/tomcat9/.grails
 
