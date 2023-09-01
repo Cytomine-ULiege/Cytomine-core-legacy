@@ -54,6 +54,7 @@ class SliceInstanceService extends ModelService {
     def list(ImageInstance image, String sortedProperty = null, String sortDirection = null, Long max  = 0, Long offset = 0, searchParameters = []) {
         securityACLService.check(image, READ)
         def validSearchParameters = getDomainAssociatedSearchParameters(SliceInstance, searchParameters)
+
         Closure sorting = {
             order("as.time", "asc")
             order("as.zStack", "asc")
