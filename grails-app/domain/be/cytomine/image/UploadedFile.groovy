@@ -194,6 +194,7 @@ class UploadedFile extends CytomineDomain implements Serializable {
     }
 
     def getPath() {
+        //TODO: use a directory per storage
         return filename
     }
 

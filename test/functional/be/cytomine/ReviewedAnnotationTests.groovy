@@ -104,6 +104,19 @@ class ReviewedAnnotationTests  {
 
         result = ReviewedAnnotationAPI.show(idAnnotation, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
+
+        result = ReviewedAnnotationAPI.create(json.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 409 == result.code
+
+        result = ReviewedAnnotationAPI.delete(idAnnotation, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+
+        result = ReviewedAnnotationAPI.create(json.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
+        idAnnotation = result.data.id
+
+        result = ReviewedAnnotationAPI.show(idAnnotation, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
     }
 
 
@@ -428,11 +441,20 @@ class ReviewedAnnotationTests  {
           result = ReviewedAnnotationAPI.markStopReview(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
           assert 200 == result.code
 
-          result = ReviewedAnnotationAPI.markStartReview(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          result = ReviewedAnnotationAPI.addReviewAnnotation(annotation.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          assert 400 == result.code
+
+          result = ReviewedAnnotationAPI.markStopReview(image.id, true, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
           assert 200 == result.code
 
           result = ReviewedAnnotationAPI.addReviewAnnotation(annotation.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
           assert 200 == result.code
+
+          result = ReviewedAnnotationAPI.markStopReview(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          assert 200 == result.code
+
+          result = ReviewedAnnotationAPI.addReviewAnnotation(annotation.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+          assert 400 == result.code
       }
 
     void testAddReviewForImageNotReviewed() {

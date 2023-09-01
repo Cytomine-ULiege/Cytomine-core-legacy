@@ -63,9 +63,9 @@ class SoftwareParameterService extends ModelService {
      * @return Response structure (created domain data,..)
      */
     def add(def json) throws CytomineException {
-       if(!json.software) throw new InvalidRequestException("software not set")
-
+        if(!json.software) throw new InvalidRequestException("software not set")
         securityACLService.check(json.software, Software, READ)
+
         SecUser currentUser = cytomineService.getCurrentUser()
         json.user = currentUser.id
         return executeCommand(new AddCommand(user: currentUser), null, json)

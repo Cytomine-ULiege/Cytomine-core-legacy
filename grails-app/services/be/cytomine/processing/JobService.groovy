@@ -1,9 +1,5 @@
 package be.cytomine.processing
 
-import be.cytomine.Exception.CytomineMethodNotYetImplementedException
-import be.cytomine.Exception.InvalidRequestException
-import be.cytomine.Exception.WrongArgumentException
-
 /*
 * Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
@@ -20,6 +16,9 @@ import be.cytomine.Exception.WrongArgumentException
 * limitations under the License.
 */
 
+import be.cytomine.Exception.CytomineMethodNotYetImplementedException
+import be.cytomine.Exception.InvalidRequestException
+import be.cytomine.Exception.WrongArgumentException
 import be.cytomine.command.*
 import be.cytomine.project.Project
 import be.cytomine.security.SecUser
@@ -31,6 +30,7 @@ import be.cytomine.sql.ReviewedAnnotationListing
 import be.cytomine.meta.AttachedFile
 import be.cytomine.utils.ModelService
 import be.cytomine.utils.Task
+import grails.converters.JSON
 import groovy.sql.GroovyResultSet
 import groovy.sql.Sql
 import org.codehaus.groovy.grails.web.json.JSONObject
@@ -48,7 +48,6 @@ class JobService extends ModelService {
     def transactionService
     def jobParameterService
     def springSecurityService
-    def backgroundService
     def jobDataService
     def secUserService
     def annotationListingService
@@ -131,11 +130,13 @@ class JobService extends ModelService {
             select +=", ${softwareAlias}.name as software_name, ${softwareAlias}.software_version as software_version "
             from += "JOIN software $softwareAlias ON ${softwareAlias}.id = ${jobAlias}.software_id "
         }
+
         def usernameParams = [:]
         if(extended.withUser) {
             select +=", $userAlias.*, uj.id as user_job_id "
             from += "LEFT OUTER JOIN sec_user uj ON uj.job_id = ${jobAlias}.id "
             from += "LEFT OUTER JOIN sec_user $userAlias ON uj.user_id = ${userAlias}.id "
+
             if(usernameSearch) {
                 if(!usernameSearch.values.class.isArray() && !(usernameSearch.values instanceof List)){
                     usernameSearch.values = [usernameSearch.values]
@@ -146,6 +147,7 @@ class JobService extends ModelService {
                 }
                 where += "AND ${userAlias}.username IN ("+ placeholders.collect{ ":$it" }.join(",") +") "
             }
+
         }
 
 
@@ -182,6 +184,7 @@ class JobService extends ModelService {
         def sql = new Sql(dataSource)
         def data = []
         def mapParams = sqlSearchConditions.parameters
+        if(usernameParams.size() > 0) mapParams += usernameParams
 
         if (mapParams instanceof Map) {
             if (mapParams.containsKey("j_favorite_1")) {
@@ -236,7 +239,6 @@ class JobService extends ModelService {
                 line.putAt('username', map.username)
                 line.putAt('userJob', map.userJobId)
             }
-
             data << line
         }
 
@@ -279,7 +281,7 @@ class JobService extends ModelService {
         //Start transaction
         Transaction transaction = transactionService.start()
 
-        //Synchronzed this part of code, prevent two job to be add at the same time
+        //Synchronized this part of code, prevent two job to be add at the same time
         synchronized (this.getClass()) {
             //Add Job
             log.debug this.toString()
@@ -297,6 +299,34 @@ class JobService extends ModelService {
 
             return result
         }
+    }
+
+    /**
+     * Copy an already existing job to create a new one with same values
+     * @param originalJob Job to copy
+     * @return Response job copied
+     */
+    def copy(Job originalJob) {
+        log.info "copy job ${originalJob?.id}"
+        Job newJob = Job.insertDataIntoDomain(Job.getDataFromDomain(originalJob))
+        newJob.id = null
+        newJob.rate = null
+        newJob.statusComment = null
+        newJob.status = 0
+        newJob.progress = 0
+        newJob.dataDeleted = false
+        newJob.created = null
+        newJob.updated = null
+        newJob.deleted = null
+        def map = Job.getDataFromDomain(newJob)
+
+        def params = jobParameterService.list(originalJob)
+        params.each {
+            if (!it.softwareParameter.setByServer) {
+                map.get('params', []).add([softwareParameter: it.softwareParameter.id, value: it.value])
+            }
+        }
+        return this.add(JSON.parse((map as JSON).toString()))
     }
 
     /**

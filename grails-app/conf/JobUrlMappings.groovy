@@ -30,6 +30,9 @@ class JobUrlMappings {
         "/api/job/$id/execute.$format" (controller : "restJob") {
             action = [POST : "execute", GET: "execute"]
         }
+        "/api/job/$id/copy.$format" (controller : "restJob") {
+            action = [POST : "copy"]
+        }
         "/api/job/$jobId/processing_server/$processingServerId/execute.$format" (controller: "restJob") {
             action = [POST: "executeWithProcessingServer", GET: "executeWithProcessingServer"]
         }

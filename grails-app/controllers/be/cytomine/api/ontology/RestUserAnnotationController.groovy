@@ -25,6 +25,8 @@ import be.cytomine.project.Project
 import be.cytomine.security.SecUser
 import be.cytomine.utils.JSONUtils
 import grails.converters.JSON
+import org.codehaus.groovy.grails.web.json.JSONObject
+import org.codehaus.groovy.grails.web.json.JSONArray
 import org.restapidoc.annotation.*
 import org.restapidoc.pojo.RestApiParamType
 
@@ -53,7 +55,7 @@ class RestUserAnnotationController extends RestController {
      */
     @RestApiMethod(description = "List all annotation (very light format)", listing = true)
     def list() {
-        responseSuccess(userAnnotationService.listLightForRetrieval())
+        responseSuccess(userAnnotationService.listLight())
     }
 
     @RestApiMethod(description = "Count the number of annotation for the current user")
@@ -108,7 +110,7 @@ class RestUserAnnotationController extends RestController {
     def downloadDocumentByProject() {
         Long afterThan = params.getLong('afterThan')
         Long beforeThan = params.getLong('beforeThan')
-        reportService.createAnnotationDocuments(params.long('id'), params.terms, params.noTerm, params.multipleTerms,
+        reportService.createAnnotationDocuments(params.long('id'), params.terms, params.boolean("noTerm", false), params.boolean("multipleTerms", false),
                 params.users, params.images, afterThan, beforeThan, params.format, response, "USERANNOTATION")
     }
 
@@ -204,6 +206,14 @@ class RestUserAnnotationController extends RestController {
             @RestApiParam(name = "POST JSON: maxPoint", type = "int", paramType = RestApiParamType.QUERY, required = false, description = "Maximum number of point that constitute the annotation")
     ])
     def add() {
+        if(request.JSON instanceof JSONObject) {
+            if(params.minPoint && !(params.minPoint instanceof org.codehaus.groovy.runtime.NullObject)) request.JSON.put("minPoint", params.minPoint)
+            if(params.maxPoint && !(params.maxPoint instanceof org.codehaus.groovy.runtime.NullObject)) request.JSON.put("maxPoint", params.maxPoint)
+        } else if(request.JSON instanceof JSONArray) {
+            request.JSON.each {println it}
+            if(params.minPoint && !(params.minPoint instanceof org.codehaus.groovy.runtime.NullObject)) request.JSON.each{it.put("minPoint", params.minPoint)}
+            if(params.maxPoint && !(params.maxPoint instanceof org.codehaus.groovy.runtime.NullObject)) request.JSON.each{it.put("maxPoint", params.maxPoint)}
+        }
         add(userAnnotationService, request.JSON)
     }
 

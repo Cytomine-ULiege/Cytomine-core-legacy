@@ -59,9 +59,7 @@ class ImageFilter extends CytomineDomain {
         domain.method = JSONUtils.getJSONAttrStr(json, 'method')
         domain.imagingServer = ImagingServer.findByUrl(JSONUtils.getJSONAttrStr(json, 'imagingServer'))
         if(!domain.imagingServer) throw new WrongArgumentException("ImagingServer doesn't exist")
-
         domain.available = JSONUtils.getJSONAttrBoolean(json, 'available', true)
-
         return domain;
     }
 

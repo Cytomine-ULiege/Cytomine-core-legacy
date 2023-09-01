@@ -663,7 +663,7 @@ class ImageServerService extends ModelService {
     }
 
     private static def makeRequest(def path, def server, def parameters,
-                                      def format, def httpMethod=null, def customHeaders=[:], def hms= false) {
+                                   def format, def httpMethod=null, def customHeaders=[:], def hms= false) {
         def final GET_URL_MAX_LENGTH = 512
         parameters = filterParameters(parameters)
         def url = makeGetUrl(path, server, parameters)

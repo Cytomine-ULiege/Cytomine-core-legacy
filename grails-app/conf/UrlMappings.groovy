@@ -36,7 +36,7 @@ class UrlMappings {
         "/adminManage/$action?.$format"(controller: "errors", action: "error500")
 
         /* Home */
-        "/"(view:"/index")
+        "/"(controller: "server", action: "ping")
 
         /* Errors */
 //        "/500" (view:'/error')
@@ -116,6 +116,10 @@ class UrlMappings {
         }
         "/session/admin/info.$format" (controller: "grantRole") {
             action = [GET:"infoAdminSession"]
+        }
+
+        "/api/testing/mailing.$format" (controller: "admin") {
+            action = [GET:"mailTesting"]
         }
 
         "/api/custom-ui/config.$format" (controller: "customUI") {

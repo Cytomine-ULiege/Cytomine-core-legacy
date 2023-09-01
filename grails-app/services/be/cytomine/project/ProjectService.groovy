@@ -69,6 +69,7 @@ class ProjectService extends ModelService {
     def secRoleService
     def notificationService
     def projectRepresentativeUserService
+    def ontologyService
 
     def currentDomain() {
         Project
@@ -489,8 +490,9 @@ class ProjectService extends ModelService {
         taskService.updateTask(task,5,"Start editing project ${project.name}")
         SecUser currentUser = cytomineService.getCurrentUser()
         securityACLService.check(project.container(),WRITE)
+        Ontology ontology = project.ontology
 
-        if(project.ontology?.id != jsonNewData.ontology){
+        if(ontology?.id != jsonNewData.ontology){
             boolean deleteTerms = jsonNewData.forceOntologyUpdate
             long associatedTermsCount
             long userAssociatedTermsCount = 0L
@@ -589,6 +591,10 @@ class ProjectService extends ModelService {
                 projectRepresentativeUserService.delete(repr)
             }
         }
+        if(ontology?.id != jsonNewData.ontology){
+            if(ontology) ontologyService.determineRightsForUsers(ontology, secUserService.listUsers(project))
+            if(project.ontology) ontologyService.determineRightsForUsers(project.ontology, secUserService.listUsers(project))
+        }
         return result
     }
 
@@ -642,7 +648,7 @@ class ProjectService extends ModelService {
         def group2 = [$group : [_id : '$_id.project', "users" :[$sum:1]]]
         def result;
 
-        result = db.persistentConnection.aggregate(
+        result = db.lastConnection.aggregate(
                 match,
                 group1,
                 group2
@@ -737,6 +743,13 @@ class ProjectService extends ModelService {
             log.debug("force to put it in list")
             permissionService.addPermission(domain, cytomineService.currentUser.username, BasePermission.ADMINISTRATION)
         }
+
+        if (projectRepresentativeUserService.getByProjectAndUser(domain, cytomineService.currentUser)==null) {
+            log.info("add creator ${cytomineService.currentUser.id} as representative for project ${domain.id}")
+            def json = JSON.parse(new ProjectRepresentativeUser(project:domain, user:cytomineService.currentUser).encodeAsJSON());
+            projectRepresentativeUserService.add(json);
+        }
+
     }
 
 
@@ -927,13 +940,6 @@ class ProjectService extends ModelService {
 //        AnnotationGroup.findAllByProject(project).each {
 //            annotationGroupService.delete(it,transaction,null,false)
 //        }
-//    }
-//
-//    def deleteDependentProperty(Project project, Transaction transaction, Task task = null) {
-//        Property.findAllByDomainIdent(project.id).each {
-//            propertyService.delete(it,transaction,null,false)
-//        }
-//
 //    }
 //
 //    def deleteDependentNestedImageInstance(Project project, Transaction transaction,Task task=null) {

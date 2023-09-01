@@ -20,7 +20,7 @@ grails.reload.enabled = true
 grails.project.class.dir = "target/classes"
 grails.project.test.class.dir = "target/test-classes"
 grails.project.test.reports.dir = "target/test-reports"
-grails.project.war.file = "core.war"
+grails.project.war.file = "target/${appName}.war"
 grails.project.dependency.resolver = "maven"
 
 //UNCOMMENT TO HAVE WORKING TEST
@@ -80,33 +80,43 @@ grails.project.dependency.resolution = {
         compile "javax.validation:validation-api:1.1.0.Final"
         runtime "org.hibernate:hibernate-validator:5.0.3.Final"
         compile 'commons-beanutils:commons-beanutils:1.8.3'
-        compile 'org.imsglobal:basiclti-util:1.1.2'
+        compile( "org.imsglobal:basiclti-util:1.1.2" ) {
+            excludes 'httpclient', 'httpcore'
+        }
         compile 'org.json:json:20141113'
         compile 'joda-time:joda-time:2.10.1'
         compile 'com.github.jai-imageio:jai-imageio-core:1.4.0'
         compile( "commons-validator:commons-validator:1.5.0" ) {
             excludes 'xml-apis','commons-digester','commons-logging','commons-beanutils', 'commons-collections'
         }
+        compile 'com.sun.mail:javax.mail:1.6.0'
+//        compile 'org.bouncycastle:bcprov-jdk14:1.38'
+//        compile 'org.bouncycastle:bcmail-jdk14:1.38'
+//        compile ('org.bouncycastle:bctsp-jdk14:1.38')
+        build("com.lowagie:itext:2.1.7") { excludes "bouncycastle:bcprov-jdk14:138", "org.bouncycastle:bcprov-jdk14:1.38" }
     }
     plugins {
         compile ":mongodb:3.0.2"
         runtime ':hibernate4:4.3.5.5'
         build ':tomcat:7.0.54'
         compile ':cache:1.1.7'
-//        compile ":grails-melody:1.49.0"
+        //compile ":grails-melody:1.49.0"
         compile ":rest-api-doc:0.6"
         compile ":rest:0.8"
         compile ':spring-security-core:2.0-RC4'
         compile ":spring-security-acl:2.0-RC2"
         compile ':spring-security-appinfo:2.0-RC2'
-        runtime ':export:1.6'
+        runtime (':export:1.6') {
+            exclude group: "bouncycastle"
+        }
+
         compile ":quartz:1.0.1"
         runtime ":quartz-monitor:0.3-RC3"
         runtime ":database-migration:1.3.8"
         runtime ":resources:1.2.8"
         compile ":executor:0.3"
         test ":code-coverage:2.0.3-3"
-        compile ":mail:1.0.7"
+        //compile ":mail:1.0.7"
         test(":spock:0.7") {
             exclude "spock-grails-support"
         }

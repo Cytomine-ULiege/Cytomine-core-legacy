@@ -1,0 +1,78 @@
+name: Build and push Docker image
+
+on:
+  workflow_run:
+    workflows: [Create release]
+    types:
+      - completed
+
+jobs:
+  get-tag:
+    runs-on: ubuntu-latest
+    env:
+      TAG: tag.txt
+    outputs:
+      tag: ${{ steps.extract-tag.outputs.tag }}
+
+    steps:
+      - name: Download tag
+        uses: actions/github-script@v6
+        env:
+          tag: ${{ env.TAG }}
+        with:
+          script: |
+            let artifacts = await github.rest.actions.listWorkflowRunArtifacts({
+               owner: context.repo.owner,
+               repo: context.repo.repo,
+               run_id: context.payload.workflow_run.id,
+            });
+
+            let artifact = artifacts.data.artifacts.filter((artifact) => {
+              return artifact.name == process.env.tag;
+            })[0];
+
+            let download = await github.rest.actions.downloadArtifact({
+               owner: context.repo.owner,
+               repo: context.repo.repo,
+               artifact_id: artifact.id,
+               archive_format: 'zip',
+            });
+
+            let fs = require('fs');
+            fs.writeFileSync(`${process.env.GITHUB_WORKSPACE}/tag.zip`, Buffer.from(download.data));
+
+      - name: Extract tag
+        id: extract-tag
+        run: |
+          unzip tag.zip
+          echo "tag=$(cat ${{ env.TAG }})" >> $GITHUB_OUTPUT
+
+  build-push:
+    runs-on: ubuntu-latest
+    needs:
+      - get-tag
+
+    steps:
+      - name: Set up the repository
+        uses: actions/checkout@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v4
+        env:
+          TAG: ${{ needs.get-tag.outputs.tag }}
+        with:
+          build-args: |
+            CYTOMINE_CORE_VERSION=${{ env.TAG }}
+          context: ./docker/
+          file: ./docker/Dockerfile
+          push: true
+          tags: cytomineuliege/core:${{ env.TAG }}

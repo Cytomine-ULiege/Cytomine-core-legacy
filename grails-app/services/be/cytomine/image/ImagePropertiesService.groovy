@@ -83,7 +83,6 @@ class ImagePropertiesService implements Serializable {
             image.bitPerSample = properties?.image?.bits ?: 8
             image.tileSize = 256 // [PIMS] At this stage, we only support normalized-tiles.
 
-            image.extractedMetadata = new Date()
             image.save(flush: true, failOnError: true)
 
             if (deep) {

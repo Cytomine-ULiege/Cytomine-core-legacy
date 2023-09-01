@@ -77,6 +77,7 @@ class SecUserService extends ModelService {
     def storageService
     def projectRepresentativeUserService
     def imageConsultationService
+    def projectService
     def projectConnectionService
 
     def currentDomain() {
@@ -98,7 +99,7 @@ class SecUserService extends ModelService {
     def findByUsername(def username) {
         if(!username) return null
         securityACLService.checkGuest(cytomineService.currentUser)
-        SecUser.findByUsername(username)
+        SecUser.findByUsernameIlike(username)
     }
 
     def findByEmail(def email) {
@@ -176,7 +177,9 @@ class SecUserService extends ModelService {
         if(sortColumn == "role") {
             sort = "ORDER BY $sortColumn $sortDirection, u.id ASC "
         } else if(sortColumn == "fullName"){
-            sort = "ORDER BY u.firstname $sortDirection "
+            sort = "ORDER BY u.firstname $sortDirection, u.id "
+        } else if(sortColumn != "id"){ //avoid random sort when multiple values of the
+            sort = "ORDER BY u.$sortColumn $sortDirection, u.id "
         } else sort = "ORDER BY u.$sortColumn $sortDirection "
 
         String request = select + from + where + search + groupBy + sort
@@ -247,14 +250,21 @@ class SecUserService extends ModelService {
     def lock(SecUser user){
         securityACLService.checkAdmin(cytomineService.currentUser)
         if(!user.enabled) throw new InvalidRequestException("User already locked !")
-        user.enabled = false
-        user.save(failOnError: true)
+        def json = user.encodeAsJSON()
+        json = new JSONObject(json)
+        json.enabled = false
+
+        return executeCommand(new EditCommand(user: cytomineService.currentUser),user, json)
+
     }
     def unlock(SecUser user){
         securityACLService.checkAdmin(cytomineService.currentUser)
         if(user.enabled) throw new InvalidRequestException("User already unlocked !")
-        user.enabled = true
-        user.save(failOnError: true)
+        def json = user.encodeAsJSON()
+        json = new JSONObject(json)
+        json.enabled = true
+
+        return executeCommand(new EditCommand(user: cytomineService.currentUser),user, json)
     }
 
     def listWithRoles() {
@@ -488,10 +498,10 @@ class SecUserService extends ModelService {
         return result
     }
 
-    def listUsers(Project project, boolean showUserJob = false) {
-        securityACLService.check(project,READ)
-        List<SecUser> users = SecUser.executeQuery("select distinct secUser " +
-                "from AclObjectIdentity as aclObjectId, AclEntry as aclEntry, AclSid as aclSid, SecUser as secUser "+
+    def listUsers(Project project, boolean showUserJob = false, boolean checkPermission = true) {
+        if (checkPermission) securityACLService.check(project,READ)
+        List<User> users = User.executeQuery("select distinct secUser " +
+                "from AclObjectIdentity as aclObjectId, AclEntry as aclEntry, AclSid as aclSid, User as secUser "+
                 "where aclObjectId.objectId = "+project.id+" " +
                 "and aclEntry.aclObjectIdentity = aclObjectId.id " +
                 "and aclEntry.sid = aclSid.id " +
@@ -513,7 +523,7 @@ class SecUserService extends ModelService {
         return users
     }
 
-    def listCreator(Project project) {
+    def listCreator(Project project, boolean checkPermission = true) {
         securityACLService.check(project,READ)
         List<User> users = SecUser.executeQuery("select secUser from AclObjectIdentity as aclObjectId, AclSid as aclSid, SecUser as secUser where aclObjectId.objectId = "+project.id+" and aclObjectId.owner = aclSid.id and aclSid.sid = secUser.username and secUser.class = 'be.cytomine.security.User'")
         User user = users.isEmpty() ? null : users.first()
@@ -523,8 +533,8 @@ class SecUserService extends ModelService {
 
 
 
-    def listAdmins(Project project) {
-        securityACLService.check(project,READ)
+    def listAdmins(Project project, boolean checkPermission = true) {
+        if (checkPermission) securityACLService.check(project,READ)
         def users = SecUser.executeQuery("select distinct secUser " +
                 "from AclObjectIdentity as aclObjectId, AclEntry as aclEntry, AclSid as aclSid, SecUser as secUser "+
                 "where aclObjectId.objectId = "+project.id+" " +
@@ -648,9 +658,7 @@ class SecUserService extends ModelService {
             layersFormatted.addAll(humanAdmins.collect { User.getDataFromDomain(it) })
         }
 
-        if (((!project.hideUsersLayers && humanUsers.contains(currentUser))
-                    || (!project.hideAdminsLayers && humanAdmins.contains(currentUser)))
-                && !layersFormatted.find { it.id == currentUser.id }) {
+        if (humanUsers.contains(currentUser) && !layersFormatted.find { it.id == currentUser.id }) {
             def currentUserFormatted = User.getDataFromDomain(currentUser)
             layersFormatted.add(currentUserFormatted)
         }
@@ -732,13 +740,15 @@ class SecUserService extends ModelService {
      * @return Response structure (created domain data,..)
      */
     def add(JSONObject json) {
-        SecUser currentUser = cytomineService.getCurrentUser()
-        securityACLService.checkUser(currentUser)
-        if(json.user == null) {
-            json.user = cytomineService.getCurrentUser().id
-            json.origin = "ADMINISTRATOR"
+        synchronized (this.getClass()) {
+            SecUser currentUser = cytomineService.getCurrentUser()
+            securityACLService.checkUser(currentUser)
+            if (json.user == null) {
+                json.user = cytomineService.getCurrentUser().id
+                json.origin = "ADMINISTRATOR"
+            }
+            return executeCommand(new AddCommand(user: currentUser), null, json)
         }
-        return executeCommand(new AddCommand(user: currentUser),null,json)
     }
 
     /**
@@ -795,6 +805,9 @@ class SecUserService extends ModelService {
                 if(project.ontology) {
                     log.info "addUserToProject ontology=" + project.ontology + " username=" + user?.username + " ADMIN=" + admin
                     permissionService.addPermission(project.ontology, user.username, READ)
+                    if (admin) {
+                        permissionService.addPermission(project.ontology, user.username, ADMINISTRATION)
+                    }
                 }
             }
         }
@@ -814,31 +827,52 @@ class SecUserService extends ModelService {
         }
         if (project) {
             log.info "deleteUserFromProject project=" + project?.id + " username=" + user?.username + " ADMIN=" + admin
-            if(project.ontology) {
-                removeOntologyRightIfNecessary(project, user)
-            }
+
             if(admin) {
                 permissionService.deletePermission(project, user.username, ADMINISTRATION)
             }
             else {
                 permissionService.deletePermission(project, user.username, READ)
             }
+
+            if(!project.hasACLPermission(user, READ) && !project.hasACLPermission(user, ADMINISTRATION)  && project.ontology) {
+                removeOntologyRightIfNecessary(project, (User)user, admin)
+            }
+
+
             ProjectRepresentativeUser representative = ProjectRepresentativeUser.findByUserAndProject(user, project)
             if(representative) {
                 projectRepresentativeUserService.delete(representative)
+            }
+
+            // if no representative, add current user as a representative
+            if (projectRepresentativeUserService.listByProject(project).size()==0) {
+                if (!securityACLService.getProjectList(cytomineService.currentUser).contains(project)) {
+                    // if current user is not in project (= SUPERADMIN), add to the project
+                    addUserToProject(cytomineService.currentUser, project, true)
+                }
+                log.info("add current user ${cytomineService.currentUser.id} as representative for project ${project.id}")
+                def json = JSON.parse(new ProjectRepresentativeUser(project:project, user:cytomineService.currentUser).encodeAsJSON());
+                projectRepresentativeUserService.add(json);
             }
         }
         [data: [message: "OK"], status: 201]
     }
 
-    private void removeOntologyRightIfNecessary(Project project, User user) {
+    private void removeOntologyRightIfNecessary(Project project, User user, boolean admin = false) {
         //we remove the right ONLY if user has no other project with this ontology
         List<Project> projects = securityACLService.getProjectList(user,project.ontology)
         List<Project> otherProjects = projects.findAll{it.id!=project.id}
 
         if(otherProjects.isEmpty()) {
             //user has no other project with this ontology, remove the right!
-            //permissionService.deletePermission(project.ontology,user.username,READ)
+            permissionService.deletePermission(project.ontology,user.username,READ)
+            permissionService.deletePermission(project.ontology,user.username,ADMINISTRATION)
+        } else if(admin) {
+            def managedProjectList = projectService.listByAdmin(user).collect { it.id }
+            if (!otherProjects.any { managedProjectList.contains(it.id) }) {
+                permissionService.deletePermission(project.ontology, user.username, ADMINISTRATION)
+            }
         }
 
     }

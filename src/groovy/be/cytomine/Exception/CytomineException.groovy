@@ -43,7 +43,7 @@ public abstract class CytomineException extends RuntimeException{
     public LinkedHashMap<Object, Object> values;
 
     /**
-     * Headers to be sent in the response (can contain information on the exception 
+     * Headers to be sent in the response (can contain information on the exception
      * or how the client has to treat the exception).
      */
     public LinkedHashMap<Object, Object> headers;
@@ -53,15 +53,15 @@ public abstract class CytomineException extends RuntimeException{
      * @param msg Message
      * @param code Http code
      */
-    
+
     CytomineException(String msg, int code) {
         this(msg, code, new LinkedHashMap<Object, Object>());
     }
-    
+
     CytomineException(String msg, int code, LinkedHashMap<Object, Object> values) {
         this(msg, code, values, new LinkedHashMap<Object, Object>());
     }
-    
+
     CytomineException(String msg, int code, LinkedHashMap<Object, Object> values, LinkedHashMap<Object, Object> headers) {
         this.msg = msg;
         this.code = code;

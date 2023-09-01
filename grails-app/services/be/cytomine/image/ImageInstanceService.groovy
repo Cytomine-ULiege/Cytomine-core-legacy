@@ -22,7 +22,6 @@ import be.cytomine.Exception.ForbiddenException
 import be.cytomine.api.UrlApi
 import be.cytomine.command.*
 import be.cytomine.image.group.ImageGroupImageInstance
-import be.cytomine.image.multidim.ImageSequence
 import be.cytomine.ontology.AlgoAnnotation
 import be.cytomine.ontology.AnnotationTerm
 import be.cytomine.meta.Property
@@ -60,7 +59,6 @@ class ImageInstanceService extends ModelService {
     def algoAnnotationService
     def dataSource
     def reviewedAnnotationService
-    def imageSequenceService
     def propertyService
     def securityACLService
     def mongo
@@ -346,9 +344,10 @@ class ImageInstanceService extends ModelService {
         if(sortColumn.equals("numberOfReviewedAnnotations")) sortColumn = "countImageReviewedAnnotations"
 
         String sortedProperty = ReflectionUtils.findField(ImageInstance, sortColumn) ? "${imageInstanceAlias}." + sortColumn : null
+        if(sortColumn.equals("blindedName")) sortColumn = "id"
         if(!sortedProperty) sortedProperty = ReflectionUtils.findField(AbstractImage, sortColumn) ? abstractImageAlias + "." + sortColumn : null
         if(!sortedProperty) sortedProperty = ReflectionUtils.findField(UploadedFile, sortColumn) ? mimeAlias + "." + sortColumn : null
-        if(!sortedProperty) throw new CytomineMethodNotYetImplementedException("ImageInstance list sorted by $sortDirection is not implemented")
+        if(!sortedProperty) throw new CytomineMethodNotYetImplementedException("ImageInstance list sorted by $sortedProperty is not implemented")
         sortedProperty = fieldNameToSQL(sortedProperty)
 
         def validatedSearchParameters = getDomainAssociatedSearchParameters(searchParameters, project.blindMode)
@@ -482,8 +481,6 @@ class ImageInstanceService extends ModelService {
             mapParams.put("name", blindedNameSearch)
         }
 
-        println request
-        println mapParams
         if (!light) {
             sql.eachRow(request, mapParams) {
                 def map = [:]
@@ -707,6 +704,11 @@ class ImageInstanceService extends ModelService {
             def jsonNewData = JSON.parse(alreadyExist.encodeAsJSON())
             jsonNewData.deleted = null
             Command c = new EditCommand(user: currentUser)
+            SliceInstance.findAllByImage(alreadyExist).each {
+                def newValues = JSON.parse(it.encodeAsJSON())
+                newValues.deleted = null
+                sliceInstanceService.update(it, newValues)
+            }
             return executeCommand(c, alreadyExist, jsonNewData)
         }
         else {
@@ -720,6 +722,10 @@ class ImageInstanceService extends ModelService {
         abstractSlices.each {
             new SliceInstance(baseSlice: it, image: domain, project: domain.project).save()
         }
+    }
+
+    def beforeDelete(ImageInstance domain) {
+        SliceInstance.findAllByImage(domain).each { it.delete() }
     }
 
     /**
@@ -815,12 +821,6 @@ class ImageInstanceService extends ModelService {
         }
     }
 
-    def deleteDependentImageSequence(ImageInstance image, Transaction transaction, Task task = null) {
-        ImageSequence.findAllByImage(image).each {
-            imageSequenceService.delete(it, transaction, null, false)
-        }
-    }
-
     def deleteDependentLastUserPosition(ImageInstance image, Transaction transaction, Task task = null) {
         LastUserPosition.findAllByImage(image).each {
             it.delete()
@@ -892,6 +892,7 @@ class ImageInstanceService extends ModelService {
         def validParameters = getDomainAssociatedSearchParameters(ImageInstance, searchParameters)
 
         String abstractImageAlias = "ai"
+        String imageInstanceAlias = "ii"
         validParameters.addAll(getDomainAssociatedSearchParameters(AbstractImage, searchParameters).collect {[operator:it.operator, property:abstractImageAlias+"."+it.property, value:it.value]})
         validParameters.addAll(getDomainAssociatedSearchParameters(UploadedFile, searchParameters).collect {[operator:it.operator, property:"mime."+it.property, value:it.value]})
 
@@ -916,6 +917,10 @@ class ImageInstanceService extends ModelService {
             log.debug "The following search parameters have not been validated: "+searchParameters
         }
 
+        validParameters.findAll { it.property.equals("baseImage") }.each {
+            it.property = "base_image_id"
+            it.value = it.value.id
+        }
         return validParameters
     }
 

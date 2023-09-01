@@ -60,8 +60,8 @@ class AbstractImage extends CytomineDomain implements Serializable {
     Integer channels // [PIMS] Concrete number of channels (RGB image = 1 concrete channel / 3 samples)
     // TODO: in a new API, should be renamed
 
-    @RestApiObjectField(description = "The number of samples per pixel")
-    Integer samplePerPixel
+    @RestApiObjectField(description = "The number of samples per pixel", defaultValue = "8")
+    Integer samplePerPixel = 8
 
     @RestApiObjectField(description = "The number of bits used to encode a sample")
     Integer bitPerSample
@@ -81,10 +81,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
     @RestApiObjectField(description = "The image max zoom")
     Integer magnification
 
-    // TODO: Remove - replaced by physical size X and Y
-    @RestApiObjectField(description = "The image resolution (microm per pixel)")
-    Double resolution
-
     // TODO: Remove, no more filled by [PIMS]
     @RestApiObjectField(description = "The image colorspace")
     String colorspace
@@ -94,8 +90,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
 
     @RestApiObjectField(description = "The image tile size", defaultValue = "256")
     Integer tileSize = 256
-
-    Date extractedMetadata
 
     static belongsTo = Sample
 
@@ -128,22 +122,20 @@ class AbstractImage extends CytomineDomain implements Serializable {
         originalFilename(nullable: true, blank: false, unique: false)
         scanner(nullable: true)
         sample(nullable: true)
-        width(nullable: true)
-        height(nullable: true)
-        depth(nullable: true)
-        duration(nullable: true)
-        channels(nullable: true)
+        width(nullable: true, min: 1)
+        height(nullable: true, min: 1)
+        depth(nullable: true, min: 1)
+        duration(nullable: true, min: 1)
+        channels(nullable: true, min: 1)
         physicalSizeX(nullable: true)
         physicalSizeY(nullable: true)
         physicalSizeZ(nullable: true)
         fps(nullable: true)
-        resolution(nullable: true)
         magnification(nullable: true)
         bitPerSample(nullable: true)
         colorspace(nullable: true)
         user(nullable: true)
         samplePerPixel(nullable: true)
-        extractedMetadata(nullable: true)
         tileSize(nullable: true)
     }
 
@@ -164,8 +156,8 @@ class AbstractImage extends CytomineDomain implements Serializable {
 
         domain.uploadedFile = JSONUtils.getJSONAttrDomain(json, "uploadedFile", new UploadedFile(), true)
 
-        domain.height = JSONUtils.getJSONAttrInteger(json,'height',-1)
-        domain.width = JSONUtils.getJSONAttrInteger(json,'width',-1)
+        domain.height = JSONUtils.getJSONAttrInteger(json,'height',null)
+        domain.width = JSONUtils.getJSONAttrInteger(json,'width',null)
         domain.depth = JSONUtils.getJSONAttrInteger(json, "depth", 1)
         domain.duration = JSONUtils.getJSONAttrInteger(json, "duration", 1)
         domain.channels = JSONUtils.getJSONAttrInteger(json, "channels", 1)
@@ -180,7 +172,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
         domain.scanner = JSONUtils.getJSONAttrDomain(json,"scanner",new Instrument(),false)
         domain.sample = JSONUtils.getJSONAttrDomain(json,"sample",new Sample(),false)
         domain.magnification = JSONUtils.getJSONAttrInteger(json,'magnification',null)
-        domain.resolution = JSONUtils.getJSONAttrDouble(json,'resolution',null)
 
         domain.colorspace = JSONUtils.getJSONAttrStr(json, 'colorspace', false)
         domain.tileSize = JSONUtils.getJSONAttrInteger(json, 'tileSize', 256)
@@ -218,7 +209,6 @@ class AbstractImage extends CytomineDomain implements Serializable {
         returnArray['tileSize'] = image?.tileSize
         returnArray['isVirtual'] = image?.isVirtual()
 
-        returnArray['resolution'] = image?.resolution
         returnArray['magnification'] = image?.magnification
         returnArray['bitPerSample'] = image?.bitPerSample
         returnArray['samplePerPixel'] = image?.samplePerPixel

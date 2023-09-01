@@ -63,7 +63,7 @@ class RestUploadedFileController extends RestController {
             def allowedSearchParameters = [
                     [field: "originalFilename", allowedOperators: equalsAndLikeAndIlikeOperators]
             ]
-            Boolean withTreeDetails = params.boolean('withTreeDetails', false)
+            Boolean withTreeDetails = params.boolean('withTreeDetails', true)
             uploadedFiles = uploadedFileService.listWithDetails((User) cytomineService.getCurrentUser(), getSearchParameters(allowedSearchParameters), params.sort, params.order, withTreeDetails)
         } else if (params.all) {
             def result = uploadedFileService.list()

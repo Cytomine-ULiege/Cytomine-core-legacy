@@ -1,9 +1,5 @@
 package be.cytomine.meta
 
-import be.cytomine.CytomineDomain
-
-import be.cytomine.AnnotationDomain
-
 /*
 * Copyright (c) 2009-2022. Authors: see NOTICE file.
 *
@@ -22,8 +18,8 @@ import be.cytomine.AnnotationDomain
 
 import be.cytomine.Exception.ObjectNotFoundException
 import be.cytomine.command.*
-import be.cytomine.meta.Description
 import be.cytomine.security.SecUser
+import be.cytomine.AnnotationDomain
 import be.cytomine.utils.ModelService
 import be.cytomine.utils.Task
 

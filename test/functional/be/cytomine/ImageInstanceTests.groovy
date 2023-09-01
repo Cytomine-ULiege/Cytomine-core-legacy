@@ -17,12 +17,14 @@ package be.cytomine
 */
 
 import be.cytomine.image.ImageInstance
+import be.cytomine.image.SliceInstance
 import be.cytomine.ontology.UserAnnotation
 import be.cytomine.project.Project
 import be.cytomine.test.BasicInstanceBuilder
 import be.cytomine.test.Infos
 import be.cytomine.test.http.DomainAPI
 import be.cytomine.test.http.ImageInstanceAPI
+import be.cytomine.test.http.SliceInstanceAPI
 import be.cytomine.test.http.UserAnnotationAPI
 import be.cytomine.utils.UpdateData
 import grails.converters.JSON
@@ -135,6 +137,13 @@ class ImageInstanceTests  {
         assert json instanceof JSONObject
     }
 
+    void testDownloadImageInstanceWithCredential() {
+        def result = ImageInstanceAPI.download(BasicInstanceBuilder.getImageInstance().id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert result.code == 200 || result.code == 500
+        def json = JSON.parse(result.data)
+        assert json instanceof JSONObject
+    }
+
     void testAddImageInstanceCorrect() {
 
         def result = ImageInstanceAPI.create(BasicInstanceBuilder.getImageInstanceNotExist().encodeAsJSON(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
@@ -161,8 +170,8 @@ class ImageInstanceTests  {
 
     void testAddImageInstanceAlreadyExist() {
         def imageToAdd = BasicInstanceBuilder.getImageInstanceNotExist()
+        imageToAdd = BasicInstanceBuilder.saveDomain(imageToAdd)
         def result = ImageInstanceAPI.create(imageToAdd.encodeAsJSON(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
-        result = ImageInstanceAPI.create(imageToAdd.encodeAsJSON(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 409 == result.code
     }
 
@@ -222,16 +231,16 @@ class ImageInstanceTests  {
         def image = BasicInstanceBuilder.getImageInstance()
 
         def updatedImage = JSON.parse((String)image.encodeAsJSON())
-        updatedImage.resolution = 2.5d
+        updatedImage.physicalSizeX = 2.5d
         updatedImage.magnification = 20
         def result = ImageInstanceAPI.update(image.id, updatedImage.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         def json = JSON.parse(result.data)
         assert json instanceof JSONObject
-        assert json.imageinstance.resolution == 2.5
+        assert json.imageinstance.physicalSizeX == 2.5
         assert json.imageinstance.magnification == 20
 
-        assert json.imageinstance.resolution != image.baseImage.resolution
+        assert json.imageinstance.physicalSizeX != image.baseImage.physicalSizeX
         assert json.imageinstance.magnification != image.baseImage.magnification
     }
 
@@ -252,12 +261,12 @@ class ImageInstanceTests  {
         Double area = json.area
 
         def updatedImage = JSON.parse((String)image.encodeAsJSON())
-        updatedImage.resolution = 2.5d
+        updatedImage.physicalSizeX = 2.5d
         result = ImageInstanceAPI.update(image.id, updatedImage.toString(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         json = JSON.parse(result.data)
         assert json instanceof JSONObject
-        assert json.imageinstance.resolution == 2.5
+        assert json.imageinstance.physicalSizeX == 2.5
 
         result = UserAnnotationAPI.show(annot.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
@@ -449,30 +458,30 @@ class ImageInstanceTests  {
         assert 200 == result.code
         ImageInstance image = result.data
         Long idImage = image.id
+        Long idSliceInstance = SliceInstance.findAllByImage(image)[0].id
 
         project.refresh()
         assert project.countImages == 1
 
         result = ImageInstanceAPI.show(image.id, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
+        result = SliceInstanceAPI.show(idSliceInstance, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code
 
         result = ImageInstanceAPI.delete(image, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
         println result.data
 
-
         image = ImageInstance.read(image.id)
-        println image.id+"=>"+image.deleted  + " version"+image.version
         image.refresh()
-        println image.id+"=>"+image.deleted + " version"+image.version
-
         println project.list().collect{it.name}
         project.refresh()
         assert project.countImages == 0
 
         result = ImageInstanceAPI.show(idImage, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 404 == result.code
-
+        result = SliceInstanceAPI.show(idSliceInstance, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 404 == result.code
 
         result = ImageInstanceAPI.create(image.encodeAsJSON(), Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
@@ -482,6 +491,7 @@ class ImageInstanceTests  {
 
         result = ImageInstanceAPI.show(idImage, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
         assert 200 == result.code
-
+        result = SliceInstanceAPI.show(idSliceInstance, Infos.SUPERADMINLOGIN, Infos.SUPERADMINPASSWORD)
+        assert 200 == result.code //OP-695 : expect slices to be restored
     }
 }

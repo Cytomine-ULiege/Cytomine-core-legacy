@@ -51,6 +51,7 @@ class SecurityACLService {
     }
 
     void checkAtLeastOne(def id, String className, String method, Permission permission) {
+        if(currentRoleServiceProxy.isAdminByNow(cytomineService.currentUser)) return;
         def simpleObject =  Class.forName(className, false, Thread.currentThread().contextClassLoader).read(id)
         if (simpleObject) {
             def containerObjects = simpleObject."$method"()
@@ -297,7 +298,7 @@ class SecurityACLService {
     }
 
     public def checkIsSameUser(SecUser user,SecUser currentUser) {
-        boolean sameUser = (user.id == currentUser.id)
+        boolean sameUser = (user?.id == currentUser.id)
         sameUser |= currentRoleServiceProxy.isAdminByNow(currentUser)
         sameUser |= (currentUser instanceof UserJob && user.id==((UserJob)currentUser).user.id)
         if (!sameUser) {
@@ -317,7 +318,7 @@ class SecurityACLService {
         }
     }
 
-    public def checkIsAdminContainer(CytomineDomain domain,SecUser currentUser) {
+    public def checkIsAdminContainer(CytomineDomain domain,SecUser currentUser = null) {
         if (domain) {
             if (!domain.container().checkPermission(ADMINISTRATION,currentRoleServiceProxy.isAdminByNow(cytomineService.currentUser))) {
                 throw new ForbiddenException("You don't have the right to do this. You must be the creator or the container admin")
