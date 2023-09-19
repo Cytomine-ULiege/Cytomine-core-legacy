@@ -3,7 +3,6 @@
 > [Cytomine](http://cytomine.org) is, to the best of our knowledge, the first open-source rich internet application to enable highly collaborative and multidisciplinary analysis of multi-gigapixel imaging data.
 
 [![GitHub release](https://img.shields.io/github/release/Cytomine-ULiege/Cytomine-core.svg)](https://github.com/Cytomine-ULiege/Cytomine-core/releases)
-[![Docker Build Status](https://img.shields.io/docker/build/cytomineuliege/core.svg)](https://hub.docker.com/r/cytomineuliege/core/tags/)
 [![GitHub](https://img.shields.io/github/license/Cytomine-ULiege/Cytomine-core.svg)](https://github.com/Cytomine-ULiege/Cytomine-core/blob/master/LICENSE)
 
 
