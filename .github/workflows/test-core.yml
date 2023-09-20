@@ -48,6 +48,9 @@ jobs:
           wget "https://github.com/grails/grails-core/releases/download/v${{ vars.GRAILS_VERSION }}/grails-${{ vars.GRAILS_VERSION }}.zip"
           unzip grails-${{ vars.GRAILS_VERSION }}.zip
 
+      - name: Compile the project dependencies
+        run: grails-${{ vars.GRAILS_VERSION }}/bin/grails compile --stacktrace
+
       - name: Add the configuration file
         run: cp ./test/cytomineconfig.groovy /root/.grails/cytomineconfig.groovy
 
