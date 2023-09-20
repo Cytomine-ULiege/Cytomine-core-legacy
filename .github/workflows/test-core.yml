@@ -4,7 +4,9 @@ on:
   pull_request:
     branches:
       - master
-  workflow_dispatch:
+  push:
+    branches:
+      - dev
 
 env:
   IMAGE_NAME: ${{ github.repository }}
@@ -92,6 +94,38 @@ jobs:
           wget "https://github.com/grails/grails-core/releases/download/v${{ vars.GRAILS_VERSION }}/grails-${{ vars.GRAILS_VERSION }}.zip"
           unzip grails-${{ vars.GRAILS_VERSION }}.zip
 
-      - name: Test core
+      - name: Add the configuration file
+        run: cp ./test/cytomineconfig.groovy /root/.grails/cytomineconfig.groovy
+
+      - name: Run the tests
         run: |
           grails-${{ vars.GRAILS_VERSION }}/bin/grails -Dserver.port=8090 test-app functional:functional -echoOut --stacktrace -nocoverage --verbose
+
+      - name: Upload the logs if some tests have failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v3
+        with:
+          name: test-reports
+          path: target/test-reports/
+          retention-days: 30
+
+  clean-core:
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs:
+      - test-core
+
+    steps:
+      - name: Delete core test image from registry
+        uses: actions/github-script@v6
+        with:
+          script: |
+            try {
+              github.rest.packages.deletePackageForOrg({
+                org: context.repo.owner,
+                package_type: "container",
+                package_name: "cytomine-core",
+              });
+            } catch (error) {
+              core.setFailed(error.message);
+            }
