@@ -8,56 +8,10 @@ on:
     branches:
       - dev
 
-env:
-  IMAGE_NAME: ${{ github.repository }}
-  REGISTRY: ghcr.io
-
 jobs:
-  build-core:
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      packages: write
-    
-    outputs:
-      tags: ${{ steps.meta.outputs.tags }}
-    
-    steps:
-      - name: Set up the repository
-        uses: actions/checkout@v3
-
-      - name: Log in to the Container registry
-        uses: docker/login-action@v2
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v4
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-
-      - name: Build core image
-        uses: docker/build-push-action@v4
-        with:
-          context: ./docker
-          file: ./docker/Dockerfile
-          labels: ${{ steps.meta.outputs.labels }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-
   test-core:
     runs-on: ubuntu-latest
-    needs: build-core
-
-    container:
-      image: ${{ needs.build-core.outputs.tags }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ github.token }}
+    container: tomcat:9.0-jdk8-openjdk
 
     services:
       mongodb:
@@ -108,24 +62,3 @@ jobs:
           name: test-reports
           path: target/test-reports/
           retention-days: 30
-
-  clean-core:
-    runs-on: ubuntu-latest
-    if: ${{ always() }}
-    needs:
-      - test-core
-
-    steps:
-      - name: Delete core test image from registry
-        uses: actions/github-script@v6
-        with:
-          script: |
-            try {
-              github.rest.packages.deletePackageForOrg({
-                org: context.repo.owner,
-                package_type: "container",
-                package_name: "cytomine-core",
-              });
-            } catch (error) {
-              core.setFailed(error.message);
-            }
