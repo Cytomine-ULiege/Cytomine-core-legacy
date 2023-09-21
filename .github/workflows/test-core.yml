@@ -15,7 +15,7 @@ jobs:
 
     services:
       mongodb:
-        image: mongo:${{ vars.MONGO_VERSION }}
+        image: cytomine/mongodb:${{ vars.MONGO_VERSION }}
         ports:
           - 27017:27017
 
