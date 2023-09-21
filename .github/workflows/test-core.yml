@@ -30,7 +30,7 @@ jobs:
           --health-retries 5
 
       rabbitmq:
-        image: rabbitmq:${{ vars.RABBITMQ_VERSION }}
+        image: cytomine/rabbitmq:${{ vars.RABBITMQ_VERSION }}
         ports:
           - 5672:5672
           - 15672:15672
