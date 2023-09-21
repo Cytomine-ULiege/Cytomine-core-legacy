@@ -19,7 +19,7 @@ jobs:
         ports:
           - 27017:27017
 
-      postgres:
+      postgresql:
         image: cytomine/postgis:${{ vars.POSTGRES_VERSION }}
         ports:
           - 5432:5432
