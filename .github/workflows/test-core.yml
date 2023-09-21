@@ -15,7 +15,7 @@ jobs:
 
     services:
       mongodb:
-        image: cytomine/mongodb:${{ vars.MONGO_VERSION }}
+        image: cytomineuliege/mongodb:${{ vars.MONGO_VERSION }}
         ports:
           - 27017:27017
 
@@ -30,7 +30,7 @@ jobs:
           --health-retries 5
 
       rabbitmq:
-        image: cytomine/rabbitmq:${{ vars.RABBITMQ_VERSION }}
+        image: cytomineuliege/rabbitmq:${{ vars.RABBITMQ_VERSION }}
         ports:
           - 5672:5672
           - 15672:15672
