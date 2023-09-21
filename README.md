@@ -1,10 +1,9 @@
 # Cytomine Core
 
-> [Cytomine](http://cytomine.org) is, to the best of our knowledge, the first open-source rich internet application to enable highly collaborative and multidisciplinary analysis of multi-gigapixel imaging data.
+> [Cytomine](https://cytomine.be/) is, to the best of our knowledge, the first open-source rich internet application to enable highly collaborative and multidisciplinary analysis of multi-gigapixel imaging data.
 
 [![GitHub release](https://img.shields.io/github/release/Cytomine-ULiege/Cytomine-core.svg)](https://github.com/Cytomine-ULiege/Cytomine-core/releases)
 [![GitHub](https://img.shields.io/github/license/Cytomine-ULiege/Cytomine-core.svg)](https://github.com/Cytomine-ULiege/Cytomine-core/blob/master/LICENSE)
-
 
 ## Overview
 
@@ -19,16 +18,11 @@ students, in an unprecedented way using machine learning and web communication m
 
 ## Documentation
 
-Full documentation can be found [online](http://doc.cytomine.org).
+Full documentation can be found at [https://doc.uliege.cytomine.org/](https://doc.uliege.cytomine.org/).
 
 ## Install
 
-See our [Cytomine-bootstrap](https://github.com/cytomine/Cytomine-bootstrap) project to install it with Docker
-
-## Develop
-Check [how to install a development environment for Cytomine](http://doc.cytomine.be/display/DEVDOC/How+to+install+a+development+environment+for+Cytomine+ULiege+with+Docker).
-
-
+See our [Cytomine-bootstrap](https://github.com/Cytomine-ULiege/Cytomine-bootstrap) project to install it with Docker.
 
 ## References
 
@@ -44,4 +38,4 @@ Apache 2.0
 
 ## Code of Conduct
 
-We subscribe to the [Contributor Convenant Code of Conduct](https://documentation.cytomine.org/Code-of-Conduct) for a respectful community.
+We subscribe to the [Contributor Convenant Code of Conduct](https://doc.uliege.cytomine.org/community/code-of-conduct) for a respectful community.
