@@ -132,7 +132,7 @@ environments {
         dataSource {
             //loggingSql = true
             dbCreate = "create"
-            url = "jdbc:postgresql://localhost:5433/docker"
+            url = "jdbc:postgresql://postgresql:5432/docker"
             username = "docker"
             password = "docker"
         }
@@ -178,7 +178,7 @@ environments {
     test {
         grails {
             mongo {
-                port = 27018
+                port = 27017
             }
         }
     }

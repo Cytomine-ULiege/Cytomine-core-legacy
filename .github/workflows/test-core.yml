@@ -1,0 +1,63 @@
+name: Test core
+
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - dev
+
+jobs:
+  test-core:
+    runs-on: ubuntu-latest
+    container: tomcat:9.0-jdk8-openjdk
+
+    services:
+      mongodb:
+        image: cytomineuliege/mongodb:${{ vars.MONGO_VERSION }}
+        ports:
+          - 27017:27017
+
+      postgresql:
+        image: cytomine/postgis:${{ vars.POSTGRES_VERSION }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      rabbitmq:
+        image: cytomineuliege/rabbitmq:${{ vars.RABBITMQ_VERSION }}
+        ports:
+          - 5672:5672
+          - 15672:15672
+
+    steps:
+      - name: Set up the repository
+        uses: actions/checkout@v3
+
+      - name: Set up Grails ${{ vars.GRAILS_VERSION }}
+        run: |
+          wget "https://github.com/grails/grails-core/releases/download/v${{ vars.GRAILS_VERSION }}/grails-${{ vars.GRAILS_VERSION }}.zip"
+          unzip grails-${{ vars.GRAILS_VERSION }}.zip
+
+      - name: Compile the project dependencies
+        run: grails-${{ vars.GRAILS_VERSION }}/bin/grails compile --stacktrace
+
+      - name: Add the configuration file
+        run: cp ./test/cytomineconfig.groovy /root/.grails/cytomineconfig.groovy
+
+      - name: Run the tests
+        run: |
+          grails-${{ vars.GRAILS_VERSION }}/bin/grails -Dserver.port=8090 test-app functional:functional -echoOut --stacktrace -nocoverage --verbose
+
+      - name: Upload the logs if some tests have failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v3
+        with:
+          name: test-reports
+          path: target/test-reports/
+          retention-days: 30
