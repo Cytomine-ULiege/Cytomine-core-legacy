@@ -1,5 +1,8 @@
 # Cytomine Core
 
+> [!WARNING]  
+> **Deprecated:** This repository is no longer maintained. Please see [cytomine/cytomine](https://github.com/cytomine/cytomine) for the latest version.
+
 > [Cytomine](https://cytomine.be/) is, to the best of our knowledge, the first open-source rich internet application to enable highly collaborative and multidisciplinary analysis of multi-gigapixel imaging data.
 
 [![GitHub release](https://img.shields.io/github/release/Cytomine-ULiege/Cytomine-core.svg)](https://github.com/Cytomine-ULiege/Cytomine-core/releases)
